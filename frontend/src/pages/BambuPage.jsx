@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 
 import useBambuStatus from "../hooks/useBambuStatus";
 import "./BambuPage.css";
@@ -13,6 +14,76 @@ import BambuCamera from "../components/bambu/BambuCamera";
 const API_BASE_URL =
   import.meta.env.VITE_API_URL ?? `http://${window.location.hostname}:8000`;
 
+function P1SLightControl() {
+  const url = `${API_BASE_URL}/api/home-assistant/p1s-light`;
+  const [state, setState] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  
+  useEffect(() => {
+    let mounted = true;
+    let timer;
+  
+    async function readState() {
+      try {
+        const response = await fetch(url, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(7000),
+        });
+        if (!response.ok) throw new Error("Could not read light state");
+  
+        const data = await response.json();
+        if (mounted) setState(data.state);
+      } catch {
+        if (mounted) setState("unavailable");
+      } finally {
+        if (mounted) timer = window.setTimeout(readState, 2000);
+      }
+    }
+  
+    readState();
+    return () => {
+      mounted = false;
+      window.clearTimeout(timer);
+    };
+  }, [url]);
+  
+  async function switchLight() {
+    setSending(true);
+    setError("");
+  
+    try {
+      const nextState = state === "on" ? "off" : "on";
+      const response = await fetch(`${url}/${nextState}`, { method: "POST" });
+      if (!response.ok) throw new Error("Could not switch the P1S light");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSending(false);
+    }
+  }
+  
+  const available = state === "on" || state === "off";
+  
+  return (
+    <section className="bambu-printer-card">
+      <div className="bambu-detail">
+        <span className="bambu-detail__label">P1S Light</span>
+        <button
+          type="button"
+          onClick={switchLight}
+          disabled={sending || !available}
+        >
+          {sending ? "Sending…" :
+            state === "on" ? "Turn off" :
+            state === "off" ? "Turn on" :
+            state === null ? "Checking…" : "Unavailable"}
+        </button>
+      </div>
+      {error && <p className="bambu-control-error" role="alert">{error}</p>}
+    </section>
+  );
+}
 
 function BambuPage() {
   const {
@@ -75,6 +146,8 @@ function BambuPage() {
           {connectionDescription}
         </p>
       </section>
+
+      <P1SLightControl/>
 
       {!bambuLoading &&
         !bambuError &&

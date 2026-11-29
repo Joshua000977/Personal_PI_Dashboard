@@ -203,3 +203,5 @@ BAMBU_GCODE_FILE_NAME_ENTITY = os.getenv(
 BAMBU_MODEL_ENTITY = os.getenv(
     "BAMBU_MODEL_ENTITY"
 )
+
+P1S_LIGHT_ENTITY = "light.p1s_light"
