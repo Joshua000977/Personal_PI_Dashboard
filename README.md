@@ -1,6 +1,6 @@
 # Raspberry Pi Personal Dashboard
 
-A modular, self-hosted dashboard built for a Raspberry Pi and a dedicated touchscreen. It brings system monitoring, weather, media controls, smart-home data, a Bambu Lab 3D printer, and developer information into one local interface.
+A modular, self-hosted dashboard built for a Raspberry Pi and a dedicated touchscreen. It brings system monitoring, weather, media controls, smart-home data, a Bambu Lab 3D printer, a filament inventory, and developer information into one local interface.
 
 The project is both a practical everyday tool and a long-term portfolio project. New integrations can be added without redesigning the complete application.
 
@@ -11,6 +11,15 @@ The project is both a practical everyday tool and a long-term portfolio project.
 ### Connected applications
 
 ![Applications overview](docs/screenshots/applications.png)
+
+### Filament shelf
+
+![Filament shelf with a spool drawing, price, grams left and status for each filament](docs/screenshots/filaments.png)
+
+<p>
+  <img src="docs/screenshots/filament_scan.png" width="270" alt="Phone screen after a barcode scan, showing the filament that was found and a confirm button">
+  <img src="docs/screenshots/filament_tag_app.png" width="270" alt="Android app Filament Tag after reading the tag of a Bambu Lab PLA Matte spool">
+</p>
 
 ### Raspberry Pi monitoring
 
@@ -38,6 +47,14 @@ The project is both a practical everyday tool and a long-term portfolio project.
   - Pause, resume, stop, and force-refresh controls
   - Chamber-light control
   - Printing-speed selection when the printer exposes the control
+- Filament shelf for my 3D printing spools
+  - Status for each spool: maybe, wanted, ordered, at home, or empty
+  - Search, filters, prices, and a slider for the grams left
+  - Barcode scan with the phone camera
+  - NFC stickers that open a spool when you tap them
+  - Spools of the same filament shown as one stack
+  - Shopping list to copy
+- Phone and laptop access over HTTPS through Tailscale
 - Spotify integration
   - Current track, artist, album, artwork, and device information
   - Play, pause, previous, next, and shuffle controls
@@ -69,6 +86,9 @@ The project is both a practical everyday tool and a long-term portfolio project.
 | Backend | Python, FastAPI, httpx, psutil |
 | Smart home | Home Assistant REST API |
 | 3D printer | Bambu Lab integration in Home Assistant |
+| Filament database | SQLite |
+| Barcode scan | barcode-detector (ZXing), Open Filament Database |
+| Phone and laptop access | Tailscale Serve |
 | Media | Spotify Web API |
 | Developer data | GitHub REST API |
 | Host | Raspberry Pi 4 running Linux |
@@ -84,6 +104,7 @@ flowchart TD
     API --> PI["Raspberry Pi system"]
     API --> HA["Home Assistant"]
     API --> EXT["External APIs"]
+    API --> DB["SQLite filament database"]
     HA --> BAMBU["Bambu Lab P1S"]
 ```
 
@@ -100,13 +121,17 @@ Personal_PI_Dashboard/
 ├── backend/
 │   ├── routers/
 │   │   ├── bambu.py
+│   │   ├── filaments.py
 │   │   ├── github.py
 │   │   ├── home_assistant.py
 │   │   ├── spotify.py
 │   │   ├── system.py
 │   │   └── weather.py
+│   ├── scripts/
+│   │   └── import_ofd.py
 │   ├── services/
 │   │   ├── bambu_service.py
+│   │   ├── filament_service.py
 │   │   ├── github_service.py
 │   │   ├── home_assistant_service.py
 │   │   ├── spotify_service.py
@@ -114,6 +139,7 @@ Personal_PI_Dashboard/
 │   │   └── weather_service.py
 │   ├── main.py
 │   ├── config.py
+│   ├── database.py
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
@@ -125,14 +151,21 @@ Personal_PI_Dashboard/
 │   │   ├── pages/
 │   │   ├── utils/
 │   │   └── App.jsx
-│   └── package.json
+│   ├── package.json
+│   └── vite.config.js
 ├── docs/
 │   ├── screenshots/
 │   │   ├── applications.png
+│   │   ├── filament_scan.png
+│   │   ├── filament_tag_app.png
+│   │   ├── filaments.png
 │   │   ├── safety_confirmation.png
 │   │   ├── system.png
 │   │   └── weather_app.png
 │   └── architecture.md
+├── scripts/
+│   ├── start-frontend.sh
+│   └── start-kiosk.sh
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -149,6 +182,7 @@ The FastAPI backend is separated into thin API routers and service modules. Rout
 - A Home Assistant long-lived access token
 - Spotify developer credentials for Spotify functionality
 - Network access to the services used by the dashboard
+- Tailscale for the camera and NFC functions on a phone (optional)
 
 Individual integrations can be unavailable without preventing the rest of the dashboard from running.
 
@@ -172,6 +206,12 @@ pip install -r requirements.txt
 
 Create the backend `.env` file from the provided example and add the credentials and entity IDs for the integrations you want to use.
 
+Optional: import known filament barcodes from the Open Filament Database. This downloads about 6,500 barcodes of 1.75 mm spools. You can run it again later, and barcodes you already have stay unchanged.
+
+```bash
+python3 -m scripts.import_ofd
+```
+
 Start the backend:
 
 ```bash
@@ -188,7 +228,27 @@ npm install
 npm run dev -- --host 0.0.0.0
 ```
 
-Open the address printed by Vite in a browser. On another device in the local network, use the Raspberry Pi hostname or IP address instead of `localhost`.
+Open the address printed by Vite in a browser. On another device in the local network, use the IP address of the Raspberry Pi instead of `localhost`. Vite sends all `/api` requests to the backend on port 8000.
+
+### 4. Open it on a phone or laptop (optional)
+
+Browsers only allow the camera and NFC on an HTTPS page. Tailscale Serve gives the Pi an HTTPS address that only devices in your own Tailscale network can open.
+
+Install Tailscale on the Pi and on your phone or laptop, and sign in with the same account. Then build and start the frontend on the Pi:
+
+```bash
+cd frontend
+npm run build
+npm run preview -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open another terminal and share it in your Tailscale network:
+
+```bash
+tailscale serve --bg 5173
+```
+
+The command prints an address like `https://<your-pi>.<your-tailnet>.ts.net`. Use Serve and not Funnel, because Funnel makes the page public.
 
 ## Configuration
 
@@ -203,10 +263,10 @@ The backend configuration includes categories such as:
 - Spotify client ID, client secret, and redirect URI
 - GitHub username
 
-The frontend backend URL can be configured through a Vite environment variable:
+The frontend needs no backend address. `VITE_API_URL` stays empty, so the page uses its own address and Vite sends `/api` to the backend:
 
 ```env
-VITE_API_URL=http://raspberrypi.local:8000
+VITE_API_URL=
 ```
 
 Keep an `.env.example` file with empty or harmless example values so other users can understand the required configuration without exposing real secrets.
@@ -231,6 +291,37 @@ The backend uses an allowlist for printer actions. The frontend cannot submit ar
 
 Some controls are only available in appropriate printer states. For example, pause and printing-speed controls may be unavailable while the printer is idle.
 
+## Filament Shelf
+
+I built this page to keep track of the filament for my 3D printer: what I have at home, how much is left, and what I still want to buy. Everything is saved in a SQLite database on the Pi.
+
+There are four ways to add or find a spool:
+
+| Way | What happens |
+|---|---|
+| Form | You type in the details yourself. |
+| Barcode | The phone camera reads the code on the box. After you confirm, the spool is added to "at home". |
+| NFC sticker | The page writes a link onto an empty sticker. Tapping the sticker later opens that spool. |
+| Bambu Lab tag | A small Android app, Filament Tag, reads the tag inside the spool and opens the dashboard with the details. The app is not part of this repository. |
+
+Scan flow:
+
+```text
+Phone camera -> barcode -> FastAPI -> SQLite -> filament found -> confirm
+```
+
+- If a filament that could match is wanted or ordered, the page asks "Did this arrive?" and moves it to "at home".
+- If a barcode is unknown, the form opens. After you save it, the next scan of that code finds the filament.
+- Shop labels with letters, for example from Amazon, also work.
+- The price is filled in if the same filament is already on the shelf.
+- Filaments with carbon or glass fibre are marked with "Hardened nozzle", because they wear out a normal nozzle.
+
+The barcode scan works in any browser that can use the camera. Writing NFC stickers needs Chrome on Android.
+
+The database is the file `backend/filaments.db`. It is created when the backend starts and is not uploaded to Git, so make your own backup.
+
+Filament data from [Open Filament Database](https://openfilamentdatabase.org) (MIT).
+
 ## Error Handling
 
 Each integration is handled independently. If Spotify, Home Assistant, GitHub, weather, or the printer is unavailable, the affected page displays an error or offline state while the rest of the dashboard remains usable.
@@ -249,8 +340,8 @@ The frontend distinguishes between:
 - Real `.env` files are excluded from Git.
 - Printer and system controls are exposed through explicit backend endpoints.
 - Arbitrary Home Assistant service calls are not accepted from the frontend.
-- The dashboard is intended primarily for a trusted local network.
-- Remote access should use a private solution such as Tailscale instead of exposing services directly to the internet.
+- The dashboard has no login, and it can restart or shut down the Pi. Use it only in a trusted network and never open it to the public internet.
+- Access from outside goes through Tailscale, so only my own devices can open it.
 
 ## Roadmap
 
