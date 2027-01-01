@@ -8,6 +8,11 @@ import "./FilamentScanner.css";
 
 const SCAN_INTERVAL = 150;
 
+// A shop label needs more reads, so a product barcode next to it wins.
+const PRODUCT_READS = 2;
+const LABEL_READS = 6;
+const LABEL_PATTERN = /^(?=.*[A-Za-z])[A-Za-z0-9][A-Za-z0-9._/-]{5,39}$/;
+
 function getCameraError(error) {
   if (error.name === "NotAllowedError") {
     return "The camera is blocked. Allow it for this page in your browser settings.";
@@ -30,7 +35,19 @@ function getProductDetails(product) {
     .join(", ");
 }
 
-// Shows the camera and reports a barcode after reading it twice.
+function isLabel(barcode) {
+  return barcode.format === "code_128";
+}
+
+// Prefers the product barcode. Other labels only count if they have letters.
+function pickBarcode(barcodes) {
+  return (
+    barcodes.find((barcode) => !isLabel(barcode)) ??
+    barcodes.find((barcode) => LABEL_PATTERN.test(barcode.rawValue))
+  );
+}
+
+// Shows the camera and reports a barcode after reading it several times.
 function CameraView({ onBarcode }) {
   const videoRef = useRef(null);
   const [error, setError] = useState("");
@@ -40,6 +57,7 @@ function CameraView({ onBarcode }) {
     let stream = null;
     let scanTimer = null;
     let lastCode = "";
+    let reads = 0;
 
     function stopCamera() {
       window.clearTimeout(scanTimer);
@@ -54,19 +72,22 @@ function CameraView({ onBarcode }) {
       }
 
       if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        const [barcode] = await detector.detect(video);
+        const barcode = pickBarcode(await detector.detect(video));
 
         if (cancelled) {
           return;
         }
 
-        if (barcode && barcode.rawValue === lastCode) {
-          navigator.vibrate?.(100);
-          onBarcode(barcode.rawValue);
-          return;
-        }
+        if (barcode) {
+          reads = barcode.rawValue === lastCode ? reads + 1 : 1;
+          lastCode = barcode.rawValue;
 
-        lastCode = barcode?.rawValue ?? lastCode;
+          if (reads >= (isLabel(barcode) ? LABEL_READS : PRODUCT_READS)) {
+            navigator.vibrate?.(100);
+            onBarcode(lastCode);
+            return;
+          }
+        }
       }
 
       scanTimer = window.setTimeout(() => {
@@ -87,8 +108,8 @@ function CameraView({ onBarcode }) {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: "environment",
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
           },
         });
 
@@ -123,7 +144,7 @@ function CameraView({ onBarcode }) {
   return (
     <>
       <video ref={videoRef} autoPlay muted playsInline />
-      <p>Hold the barcode on the box in front of the camera.</p>
+      <p>Hold the barcode on the box in front of the camera until it is read.</p>
     </>
   );
 }
@@ -212,8 +233,8 @@ function FilamentScanner({ onScan, onConfirm, onArrived, onEdit, onClose }) {
             <form onSubmit={handleSubmit}>
               <input
                 aria-label="Barcode number"
-                placeholder="Or type the number"
-                inputMode="numeric"
+                placeholder="Or type the code"
+                autoCapitalize="characters"
                 autoComplete="off"
                 value={typedCode}
                 onChange={(event) => setTypedCode(event.target.value)}

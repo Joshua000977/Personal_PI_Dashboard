@@ -1,3 +1,4 @@
+import re
 import sqlite3
 
 from fastapi import HTTPException
@@ -14,10 +15,21 @@ PRODUCT_FIELDS = (
 )
 
 
+# At least one letter, for example X002NK02Z1.
+LABEL_PATTERN = re.compile(r"(?=.*[A-Za-z])[A-Za-z0-9][A-Za-z0-9._/-]{5,39}")
+
+
 def normalize_barcode(text: str) -> str:
-    """Return a barcode as 13 digits, or raise ValueError if it is wrong."""
+    """Return a barcode the way it is saved, or raise ValueError.
+
+    Product barcodes have only digits and are saved with 13 digits. Shop
+    labels, for example from Amazon, have letters and are saved unchanged.
+    """
 
     code = text.strip()
+
+    if LABEL_PATTERN.fullmatch(code):
+        return code
 
     if not (code.isascii() and code.isdigit() and 8 <= len(code) <= 14):
         raise ValueError("A barcode has 8 to 14 digits")

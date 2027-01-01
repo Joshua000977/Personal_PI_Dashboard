@@ -83,7 +83,7 @@ def get_products(files: dict) -> dict:
         for size in sizes:
             barcode = size.get("gtin") or size.get("ean")
 
-            if not barcode or size["diameter"] != 1.75:
+            if size["diameter"] != 1.75 or not str(barcode).strip().isdigit():
                 continue
 
             try:
