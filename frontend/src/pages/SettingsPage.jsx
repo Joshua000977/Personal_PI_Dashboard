@@ -86,6 +86,13 @@ function SettingsPage() {
 
     updateSetting("temperatureWarningLimit", newLimit);
   }
+
+  function handleLowFilamentLimitChange(event) {
+    const newLimit = Number(event.target.value);
+
+    updateSetting("lowFilamentLimit", newLimit);
+  }
+
   function handleScreensaverTimeChange(event) {
     const newLimit = Number(event.target.value);
 
@@ -261,6 +268,45 @@ function SettingsPage() {
           </label>
         </div>
       </section>
+
+      <section className="settings-section">
+        <div className="settings-section__heading">
+          <div>
+            <h2>Filament</h2>
+
+            <p>
+              Set the amount of filament left at which a spool is shown in red.
+            </p>
+          </div>
+
+          <span className="settings-section__icon">g</span>
+        </div>
+
+        <div className="settings-list">
+          <label className="setting-row" htmlFor="low-filament-limit">
+            <span className="setting-row__text">
+              <strong>Low filament limit</strong>
+
+              <small>Recommended starting value: 150 g.</small>
+            </span>
+
+            <div className="setting-number-control">
+              <input
+                id="low-filament-limit"
+                type="number"
+                min="0"
+                max="1000"
+                step="10"
+                value={settings.lowFilamentLimit}
+                onChange={handleLowFilamentLimitChange}
+              />
+
+              <span>g</span>
+            </div>
+          </label>
+        </div>
+      </section>
+
       <section className="settings-section">
         <div className="settings-section__heading">
           <div>

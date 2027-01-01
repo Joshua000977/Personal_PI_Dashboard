@@ -56,6 +56,10 @@ export function getGramsLeft(filament) {
   return filament.remaining_g ?? filament.full_weight_g;
 }
 
+export function isLowFilament(filament, limit) {
+  return filament.status === "at_home" && getGramsLeft(filament) < limit;
+}
+
 export function getLowPrice(filament) {
   return filament.price ?? filament.price_max ?? 0;
 }

@@ -5,13 +5,16 @@ import {
   formatTotalPrice,
   getGramsLeft,
   getHighPrice,
+  isLowFilament,
 } from "../../utils/filamentHelpers";
+import { useSettings } from "../../context/SettingsContext";
 import "./FilamentStack.css";
 
 const VISIBLE_SPOOLS = 3;
 
 // Shows several spools of the same filament as one card. A tap splits it up.
 function FilamentStack({ filaments, isOpen, onToggle, onEdit, onUpdate }) {
+  const { settings } = useSettings();
   const [filament] = filaments;
   const title = `${filament.name}, ${filaments.length} spools`;
 
@@ -44,6 +47,10 @@ function FilamentStack({ filaments, isOpen, onToggle, onEdit, onUpdate }) {
   }
 
   const isAtHome = filament.status === "at_home";
+  // One full spool is enough, so a stack is only low if every spool is.
+  const isLow = filaments.every((item) =>
+    isLowFilament(item, settings.lowFilamentLimit),
+  );
   const gramsLeft = filaments.reduce(
     (sum, item) => sum + getGramsLeft(item),
     0
@@ -63,7 +70,7 @@ function FilamentStack({ filaments, isOpen, onToggle, onEdit, onUpdate }) {
   const hasPrice = filaments.some((item) => getHighPrice(item) > 0);
 
   return (
-    <article className="filament-card">
+    <article className={`filament-card ${isLow ? "filament-card--low" : ""}`}>
       <button
         type="button"
         className="filament-card__shelf filament-stack__shelf"
@@ -94,7 +101,10 @@ function FilamentStack({ filaments, isOpen, onToggle, onEdit, onUpdate }) {
       </p>
 
       {isAtHome && (
-        <p className="filament-card__price">{gramsLeft} g left in total</p>
+        <p className="filament-card__price filament-card__total">
+          {isLow && "Low: "}
+          {gramsLeft} g left in total
+        </p>
       )}
 
       <div className="filament-card__actions">

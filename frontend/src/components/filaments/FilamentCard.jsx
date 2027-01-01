@@ -10,6 +10,7 @@ import {
   getLowPrice,
   splitProjects,
 } from "../../utils/filamentHelpers";
+import { useSettings } from "../../context/SettingsContext";
 import "./FilamentCard.css";
 
 const SAVE_DELAY = 400;
@@ -18,8 +19,10 @@ function FilamentCard({ filament, onEdit, onUpdate }) {
   // While the slider moves, the new value is kept here until it is saved.
   const [draftGrams, setDraftGrams] = useState(null);
 
+  const { settings } = useSettings();
   const isAtHome = filament.status === "at_home";
   const gramsLeft = draftGrams ?? getGramsLeft(filament);
+  const isLow = isAtHome && gramsLeft < settings.lowFilamentLimit;
   const percentLeft = Math.min(
     Math.round((gramsLeft / filament.full_weight_g) * 100),
     100,
@@ -49,7 +52,9 @@ function FilamentCard({ filament, onEdit, onUpdate }) {
   }, [draftGrams]);
 
   return (
-    <article className="filament-card">
+    <article
+      className={`filament-card ${isLow ? "filament-card--low" : ""}`}
+    >
       <button
         type="button"
         className="filament-card__shelf"
@@ -86,6 +91,7 @@ function FilamentCard({ filament, onEdit, onUpdate }) {
 
       {isAtHome && (
         <label className="filament-card__left">
+          {isLow && "Low: "}
           {percentLeft}% left, {gramsLeft} g
           <input
             type="range"
