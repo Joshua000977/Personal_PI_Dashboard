@@ -34,6 +34,15 @@ function getUniqueValues(values) {
   return [...new Set(values)].sort();
 }
 
+// A spool at home that reaches 0 g gets the status empty.
+function markIfEmpty(values, currentStatus = values.status) {
+  if (currentStatus === "at_home" && values.remaining_g === 0) {
+    return { ...values, status: "empty" };
+  }
+
+  return values;
+}
+
 // Puts spools of the same filament and status together, in the same order.
 function getStacks(filaments) {
   const stacks = new Map();
@@ -103,8 +112,9 @@ function FilamentsPage() {
   });
 
   function getFilamentsByStatus(statusId) {
-    return matchingFilaments.filter(
-      (item) => statusId === "all" || item.status === statusId,
+    // Empty spools are only shown in their own tab.
+    return matchingFilaments.filter((item) =>
+      statusId === "all" ? item.status !== "empty" : item.status === statusId,
     );
   }
 
@@ -175,9 +185,16 @@ function FilamentsPage() {
   }, [stickerId, tagUid, loading, error]);
 
   async function handleCardUpdate(id, changes) {
+    const filament = filaments.find((item) => item.id === id);
+    const newValues = markIfEmpty(changes, filament?.status);
+
     try {
-      await updateFilament(id, changes);
-      setMessage("Saved");
+      await updateFilament(id, newValues);
+      setMessage(
+        newValues.status === "empty"
+          ? `${filament.name} moved to Empty`
+          : "Saved",
+      );
     } catch (requestError) {
       setMessage(`Not saved: ${requestError.message}`);
     }
@@ -185,9 +202,9 @@ function FilamentsPage() {
 
   async function handleFormSave(values) {
     if (formFilament.id) {
-      await updateFilament(formFilament.id, values);
+      await updateFilament(formFilament.id, markIfEmpty(values));
     } else {
-      await addFilament(values);
+      await addFilament(markIfEmpty(values));
     }
 
     setFormFilament(null);
