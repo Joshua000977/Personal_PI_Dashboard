@@ -28,6 +28,13 @@ function useTouchScroll(scrollContainerRef) {
         return;
       }
 
+      // Let sliders handle their own touch movement.
+      if (event.target.closest('input[type="range"]')) {
+        return;
+      }
+
+      activePointerId = event.pointerId;
+      
       activePointerId = event.pointerId;
 
       startX = event.clientX;

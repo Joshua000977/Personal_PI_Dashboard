@@ -7,6 +7,9 @@ from services import filament_service
 
 FilamentStatus = Literal["maybe", "wanted", "ordered", "at_home", "empty"]
 
+COLOR_PATTERN = "^#[0-9a-fA-F]{6}$"
+URL_PATTERN = "^https?://"
+
 router = APIRouter(
     prefix="/api/filaments",
     tags=["Filaments"],
@@ -14,38 +17,57 @@ router = APIRouter(
 
 
 class FilamentCreateRequest(BaseModel):
-    brand: str = Field(min_length=1)
+    brand: str = ""
     material: str = Field(min_length=1)
     name: str = Field(min_length=1)
     color_name: str | None = None
-    color_hex: str | None = Field(None, regex="^#[0-9a-fA-F]{6}$")
+    color_hex: str | None = Field(None, regex=COLOR_PATTERN)
     full_weight_g: int = Field(1000, gt=0)
     status: FilamentStatus = "wanted"
     remaining_g: int | None = Field(None, ge=0)
     location: str | None = None
     price: float | None = Field(None, ge=0)
+    price_max: float | None = Field(None, ge=0)
+    projects: str | None = None
+    feed_from: str | None = None
+    hardened_nozzle: bool = False
+    shop_url: str | None = Field(None, regex=URL_PATTERN)
     note: str | None = None
+    quantity: int = Field(1, ge=1, le=20)
 
     class Config:
         anystr_strip_whitespace = True
+
+
 class FilamentUpdateRequest(BaseModel):
-    brand: str | None = Field(None, min_length=1)
+    brand: str | None = None
     material: str | None = Field(None, min_length=1)
     name: str | None = Field(None, min_length=1)
     color_name: str | None = None
-    color_hex: str | None = Field(None, regex="^#[0-9a-fA-F]{6}$")
+    color_hex: str | None = Field(None, regex=COLOR_PATTERN)
     full_weight_g: int | None = Field(None, gt=0)
     status: FilamentStatus | None = None
     remaining_g: int | None = Field(None, ge=0)
     location: str | None = None
     price: float | None = Field(None, ge=0)
+    price_max: float | None = Field(None, ge=0)
+    projects: str | None = None
+    feed_from: str | None = None
+    hardened_nozzle: bool | None = None
+    shop_url: str | None = Field(None, regex=URL_PATTERN)
     note: str | None = None
 
     class Config:
         anystr_strip_whitespace = True
 
     @validator(
-        "brand", "material", "name", "full_weight_g", "status", pre=True
+        "brand",
+        "material",
+        "name",
+        "full_weight_g",
+        "status",
+        "hardened_nozzle",
+        pre=True,
     )
     def must_not_be_null(cls, value):
         if value is None:
@@ -67,8 +89,10 @@ def get_filaments(
 @router.post("", status_code=201)
 def add_filament(request_data: FilamentCreateRequest):
     return {
-        "id": filament_service.add_filament(request_data.dict()),
+        "ids": filament_service.add_filament(request_data.dict()),
     }
+
+
 @router.patch("/{filament_id}")
 def update_filament(
     filament_id: int,
@@ -80,6 +104,7 @@ def update_filament(
     )
 
     return {"id": filament_id}
+
 
 @router.delete("/{filament_id}")
 def delete_filament(filament_id: int):

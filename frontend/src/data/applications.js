@@ -7,6 +7,13 @@ const applications = [
       status: "Planned",
     },
     {
+      id: "filaments",
+      name: "Filaments",
+      shortLabel: "FI",
+      description: "Filament spools at home, ordered and wanted.",
+      status: "Live",
+    },
+    {
       id: "spotify",
       name: "Spotify",
       shortLabel: "SP",

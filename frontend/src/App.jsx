@@ -15,6 +15,7 @@ import HomeAssistantPage from "./pages/HomeAssistantPage";
 import BambuPage from "./pages/BambuPage";
 import ProjectsPage from "./pages/ProjectsPage";
 import SpotifyPage from "./pages/SpotifyPage";
+import FilamentsPage from "./pages/FilamentsPage";
 import Screensaver from "./components/Screensaver";
 import useIdleTimer from "./hooks/useIdleTimer";
 import { useSettings } from "./context/SettingsContext";
@@ -43,6 +44,7 @@ function App() {
             <Route path="/applications/bambu-printer" element={<BambuPage />} />
             <Route path="/applications/project" element={<ProjectsPage />} />
             <Route path="/applications/spotify" element={<SpotifyPage />} />
+            <Route path="/applications/filaments" element={<FilamentsPage />} />
             <Route
               path="/applications/:applicationId"
               element={<ApplicationDetailPage />}

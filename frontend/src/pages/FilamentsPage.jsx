@@ -1,0 +1,309 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import FilamentCard from "../components/filaments/FilamentCard";
+import FilamentForm from "../components/filaments/FilamentForm";
+import useFilaments from "../hooks/useFilaments";
+import {
+  STATUS_LABELS,
+  formatKilograms,
+  formatTotalPrice,
+  getGramsLeft,
+  getLowPrice,
+  splitProjects,
+} from "../utils/filamentHelpers";
+import "./FilamentsPage.css";
+
+const STATUS_TABS = { all: "All", ...STATUS_LABELS };
+
+const SORT_FUNCTIONS = {
+  newest: (a, b) => b.id - a.id,
+  name: (a, b) => a.name.localeCompare(b.name),
+  cheapest: (a, b) => getLowPrice(a) - getLowPrice(b),
+  material: (a, b) => a.material.localeCompare(b.material),
+};
+
+function getUniqueValues(values) {
+  return [...new Set(values)].sort();
+}
+
+function FilamentsPage() {
+  const {
+    filaments,
+    loading,
+    error,
+    addFilament,
+    updateFilament,
+    deleteFilament,
+  } = useFilaments();
+
+  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
+  const [material, setMaterial] = useState("");
+  const [project, setProject] = useState("");
+  const [sorting, setSorting] = useState("newest");
+  const [message, setMessage] = useState("");
+
+  // null = closed, {} = new filament, { id, ... } = edit this filament
+  const [formFilament, setFormFilament] = useState(null);
+
+  const materials = getUniqueValues(filaments.map((item) => item.material));
+  const projects = getUniqueValues(
+    filaments.flatMap((item) => splitProjects(item.projects)),
+  );
+
+  const wanted = filaments.filter((item) => item.status === "wanted");
+  const ordered = filaments.filter((item) => item.status === "ordered");
+  const atHome = filaments.filter((item) => item.status === "at_home");
+  const gramsAtHome = atHome.reduce((sum, item) => sum + getGramsLeft(item), 0);
+
+  const searchText = search.trim().toLowerCase();
+
+  const matchingFilaments = filaments.filter((item) => {
+    const text = [item.name, item.brand, item.color_name, item.note]
+      .join(" ")
+      .toLowerCase();
+
+    return (
+      text.includes(searchText) &&
+      (!material || item.material === material) &&
+      (!project || splitProjects(item.projects).includes(project))
+    );
+  });
+
+  function getFilamentsByStatus(statusId) {
+    return matchingFilaments.filter(
+      (item) => statusId === "all" || item.status === statusId,
+    );
+  }
+
+  const visibleFilaments = getFilamentsByStatus(status).sort(
+    SORT_FUNCTIONS[sorting],
+  );
+
+  // Hide the small message again after a few seconds.
+  useEffect(() => {
+    if (!message) {
+      return undefined;
+    }
+
+    const messageTimer = window.setTimeout(() => setMessage(""), 4000);
+
+    return () => window.clearTimeout(messageTimer);
+  }, [message]);
+
+  async function handleCardUpdate(id, changes) {
+    try {
+      await updateFilament(id, changes);
+      setMessage("Saved");
+    } catch (requestError) {
+      setMessage(`Not saved: ${requestError.message}`);
+    }
+  }
+
+  async function handleFormSave(values) {
+    if (formFilament.id) {
+      await updateFilament(formFilament.id, values);
+    } else {
+      await addFilament(values);
+    }
+
+    setFormFilament(null);
+    setMessage("Saved");
+  }
+
+  async function handleFormDelete() {
+    await deleteFilament(formFilament.id);
+    setFormFilament(null);
+    setMessage("Deleted");
+  }
+
+  async function copyShoppingList() {
+    const lines = wanted.map((item) => {
+      const name = [item.brand, item.name].filter(Boolean).join(" ");
+      const color = item.color_name ? ` (${item.color_name})` : "";
+      const link = item.shop_url ? ` ${item.shop_url}` : "";
+
+      return `- ${name}${color}, ${formatKilograms(item.full_weight_g)}${link}`;
+    });
+
+    try {
+      await navigator.clipboard.writeText(
+        `${lines.join("\n")}\nTotal: ${formatTotalPrice(wanted)}`,
+      );
+      setMessage("Shopping list copied");
+    } catch {
+      setMessage("Copying is not allowed here");
+    }
+  }
+
+  function clearFilters() {
+    setStatus("all");
+    setSearch("");
+    setMaterial("");
+    setProject("");
+  }
+
+  return (
+    <main className="filaments-page">
+      <Link to="/applications">← Back to applications</Link>
+
+      <header className="filaments-page__header">
+        <div className="filaments-page__title">
+          <h1>Filament shelf</h1>
+          <button type="button" onClick={() => setFormFilament({})}>
+            Add filament
+          </button>
+        </div>
+
+        <div className="filaments-page__summary">
+          <div>
+            <strong>{formatTotalPrice(wanted)}</strong>
+            <span>for {wanted.length} wanted</span>
+          </div>
+
+          <div>
+            <strong>{formatTotalPrice(ordered)}</strong>
+            <span>on order</span>
+          </div>
+
+          <div>
+            <strong>{formatKilograms(gramsAtHome)}</strong>
+            <span>at home</span>
+          </div>
+        </div>
+      </header>
+
+      {loading && <p>Loading filaments...</p>}
+
+      {!loading && error && (
+        <section className="filaments-message filaments-message--error">
+          <h2>Filaments unavailable</h2>
+          <p>{error}</p>
+        </section>
+      )}
+
+      {!loading && !error && (
+        <>
+          <section className="filaments-tabs" aria-label="Status">
+            {Object.entries(STATUS_TABS).map(([statusId, label]) => (
+              <button
+                key={statusId}
+                type="button"
+                aria-pressed={status === statusId}
+                onClick={() => setStatus(statusId)}
+              >
+                {label} {getFilamentsByStatus(statusId).length}
+              </button>
+            ))}
+          </section>
+
+          <section className="filaments-filters">
+            <input
+              type="search"
+              placeholder="Search name, brand, note"
+              aria-label="Search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+
+            <select
+              aria-label="Material"
+              value={material}
+              onChange={(event) => setMaterial(event.target.value)}
+            >
+              <option value="">All materials</option>
+              {materials.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Project"
+              value={project}
+              onChange={(event) => setProject(event.target.value)}
+            >
+              <option value="">All projects</option>
+              {projects.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort"
+              value={sorting}
+              onChange={(event) => setSorting(event.target.value)}
+            >
+              <option value="newest">Newest first</option>
+              <option value="name">Name</option>
+              <option value="cheapest">Cheapest first</option>
+              <option value="material">Material</option>
+            </select>
+          </section>
+
+          <div className="filaments-count">
+            <span>
+              {visibleFilaments.length}{" "}
+              {visibleFilaments.length === 1 ? "filament" : "filaments"},{" "}
+              {formatTotalPrice(visibleFilaments)} in total
+            </span>
+
+            {wanted.length > 0 && (
+              <button type="button" onClick={copyShoppingList}>
+                Copy shopping list
+              </button>
+            )}
+          </div>
+
+          {filaments.length === 0 && (
+            <section className="filaments-message">
+              <h2>The shelf is empty</h2>
+              <p>Tap “Add filament” to add your first one.</p>
+            </section>
+          )}
+
+          {filaments.length > 0 && visibleFilaments.length === 0 && (
+            <section className="filaments-message">
+              <h2>Nothing matches</h2>
+              <p>Try another status, material or search word.</p>
+              <button type="button" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </section>
+          )}
+
+          <section className="filaments-grid">
+            {visibleFilaments.map((item) => (
+              <FilamentCard
+                key={item.id}
+                filament={item}
+                onEdit={setFormFilament}
+                onUpdate={handleCardUpdate}
+              />
+            ))}
+          </section>
+        </>
+      )}
+
+      {formFilament && (
+        <FilamentForm
+          key={formFilament.id ?? "new"}
+          filament={formFilament}
+          knownProjects={projects}
+          onSave={handleFormSave}
+          onDelete={handleFormDelete}
+          onDuplicate={setFormFilament}
+          onClose={() => setFormFilament(null)}
+        />
+      )}
+
+      {message && (
+        <div className="filaments-toast" role="status">
+          {message}
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default FilamentsPage;

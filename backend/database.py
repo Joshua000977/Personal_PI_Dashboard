@@ -4,6 +4,15 @@ from pathlib import Path
 
 DATABASE_FILE = Path(__file__).resolve().parent / "filaments.db"
 
+# Columns that were added to the spools table later.
+NEW_SPOOL_COLUMNS = {
+    "price_max": "REAL",
+    "projects": "TEXT",
+    "feed_from": "TEXT",
+    "hardened_nozzle": "INTEGER NOT NULL DEFAULT 0",
+    "shop_url": "TEXT",
+}
+
 
 def get_connection() -> sqlite3.Connection:
     """Open the filament database."""
@@ -13,6 +22,21 @@ def get_connection() -> sqlite3.Connection:
     connection.execute("PRAGMA foreign_keys = ON")
 
     return connection
+
+
+def add_missing_columns(connection: sqlite3.Connection) -> None:
+    """Add new columns to an existing spools table without losing data."""
+
+    existing_columns = [
+        column["name"]
+        for column in connection.execute("PRAGMA table_info(spools)")
+    ]
+
+    for name, column_type in NEW_SPOOL_COLUMNS.items():
+        if name not in existing_columns:
+            connection.execute(
+                f"ALTER TABLE spools ADD COLUMN {name} {column_type}"
+            )
 
 
 def create_tables() -> None:
@@ -61,6 +85,7 @@ def create_tables() -> None:
         """
     )
 
+    add_missing_columns(connection)
     connection.close()
 
 

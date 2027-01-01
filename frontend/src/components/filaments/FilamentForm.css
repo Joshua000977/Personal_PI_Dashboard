@@ -1,0 +1,203 @@
+.filament-form {
+  width: min(640px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  touch-action: pan-y;
+}
+
+.filament-form::backdrop {
+  background: var(--color-overlay);
+}
+
+.filament-form form {
+  display: grid;
+  gap: 14px;
+  padding: 22px 22px 0;
+}
+
+.filament-form h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.filament-form label,
+.filament-form legend {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.filament-form input,
+.filament-form select,
+.filament-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-input);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.filament-form textarea {
+  resize: vertical;
+}
+
+.filament-form input:focus-visible,
+.filament-form select:focus-visible,
+.filament-form textarea:focus-visible,
+.filament-form button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.filament-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filament-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.filament-form__row--small {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.filament-form__tip {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+/* Colour buttons */
+.filament-form__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.filament-form__colors button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.filament-form__colors button[aria-pressed="true"] {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.filament-form__no-color {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-text-muted) 0 4px,
+    var(--color-surface) 4px 9px
+  );
+}
+
+.filament-form .filament-form__colors input {
+  width: 64px;
+  margin: 0;
+  padding: 3px;
+}
+
+/* Buttons */
+.filament-form__projects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filament-form__projects button,
+.filament-form__footer button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-input);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.filament-form__projects button[aria-pressed="true"] {
+  border-color: var(--color-accent-border-strong);
+  background: var(--color-accent-soft);
+}
+
+.filament-form .filament-form__checkbox {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.filament-form .filament-form__checkbox input {
+  width: 22px;
+  min-height: 22px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.filament-form__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.filament-form__footer p {
+  width: 100%;
+  margin: 0;
+  color: var(--color-danger-text);
+  font-weight: 600;
+}
+
+.filament-form__space {
+  flex: 1;
+}
+
+.filament-form__footer .filament-form__delete {
+  color: var(--color-danger-text);
+}
+
+.filament-form__footer .filament-form__save {
+  border-color: transparent;
+  color: var(--color-text-on-accent);
+  background: var(--color-accent-strong);
+}
+
+.filament-form__footer button:disabled {
+  opacity: 0.5;
+}

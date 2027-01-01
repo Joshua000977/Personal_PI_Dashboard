@@ -32,6 +32,11 @@ def get_filaments(
             spools.remaining_g,
             spools.location,
             spools.price,
+            spools.price_max,
+            spools.projects,
+            spools.feed_from,
+            spools.hardened_nozzle,
+            spools.shop_url,
             spools.note,
             spools.added_at
         FROM spools
@@ -53,8 +58,9 @@ def get_filaments(
 
     return [dict(row) for row in rows]
 
-def add_filament(filament: dict) -> int:
-    """Save a new spool and return its id."""
+
+def add_filament(filament: dict) -> list[int]:
+    """Save one or more new spools and return their ids."""
 
     connection = get_connection()
 
@@ -67,6 +73,7 @@ def add_filament(filament: dict) -> int:
                   AND material = :material COLLATE NOCASE
                   AND name = :name COLLATE NOCASE
                   AND color_name IS :color_name COLLATE NOCASE
+                  AND color_hex IS :color_hex COLLATE NOCASE
                   AND full_weight_g = :full_weight_g
                 """,
                 filament,
@@ -89,30 +96,39 @@ def add_filament(filament: dict) -> int:
                     filament,
                 ).lastrowid
 
-            spool_id = connection.execute(
-                """
-                INSERT INTO spools (
-                    product_id, status, remaining_g, location, price, note
-                )
-                VALUES (
-                    :product_id, :status, :remaining_g,
-                    :location, :price, :note
-                )
-                """,
-                {**filament, "product_id": product_id},
-            ).lastrowid
+            spool_ids = []
 
-            connection.execute(
-                """
-                INSERT INTO events (spool_id, type, new_value)
-                VALUES (?, 'created', ?)
-                """,
-                (spool_id, filament["status"]),
-            )
+            for _ in range(filament["quantity"]):
+                spool_id = connection.execute(
+                    """
+                    INSERT INTO spools (
+                        product_id, status, remaining_g, location,
+                        price, price_max, projects, feed_from,
+                        hardened_nozzle, shop_url, note
+                    )
+                    VALUES (
+                        :product_id, :status, :remaining_g, :location,
+                        :price, :price_max, :projects, :feed_from,
+                        :hardened_nozzle, :shop_url, :note
+                    )
+                    """,
+                    {**filament, "product_id": product_id},
+                ).lastrowid
+
+                connection.execute(
+                    """
+                    INSERT INTO events (spool_id, type, new_value)
+                    VALUES (?, 'created', ?)
+                    """,
+                    (spool_id, filament["status"]),
+                )
+                spool_ids.append(spool_id)
     finally:
         connection.close()
 
-    return spool_id
+    return spool_ids
+
+
 def update_filament(spool_id: int, changes: dict) -> None:
     """Save the changed fields of one spool and its product."""
 
@@ -165,7 +181,8 @@ def update_filament(spool_id: int, changes: dict) -> None:
                 )
     finally:
         connection.close()
-        
+
+
 def delete_filament(spool_id: int) -> None:
     """Delete one spool and its history, but keep the product."""
 

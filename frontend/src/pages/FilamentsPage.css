@@ -1,0 +1,184 @@
+.filaments-page__header {
+  margin: 16px 0;
+  padding: 20px;
+  border-radius: 16px;
+  color: var(--color-text-on-accent);
+  background: linear-gradient(135deg, #1d4ed8, #2f6fe0);
+}
+
+.filaments-page__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.filaments-page__title h1 {
+  margin: 0;
+  font-size: 1.9rem;
+}
+
+.filaments-page__title button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 10px;
+  color: #ffffff;
+  background: #0a0f16;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.filaments-page__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 40px;
+  margin-top: 14px;
+}
+
+.filaments-page__summary strong,
+.filaments-page__summary span {
+  display: block;
+}
+
+.filaments-page__summary strong {
+  font-size: 1.5rem;
+}
+
+.filaments-page__summary span {
+  font-size: 0.85rem;
+}
+
+/* Status tabs */
+.filaments-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filaments-tabs button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-text-primary);
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.filaments-tabs button[aria-pressed="true"] {
+  border-color: transparent;
+  color: var(--color-text-on-accent);
+  background: var(--color-accent-strong);
+}
+
+/* Search and filters */
+.filaments-filters {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.filaments-filters input,
+.filaments-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-input);
+}
+
+.filaments-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: 12px 0 18px;
+  color: var(--color-text-secondary);
+}
+
+.filaments-count button,
+.filaments-message button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-input);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Cards */
+.filaments-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 30px 0;
+}
+
+.filaments-message {
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface-soft);
+}
+
+.filaments-message--error {
+  border-color: var(--color-danger-border);
+}
+
+.filaments-message h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.filaments-message p {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+}
+
+.filaments-message button {
+  margin-top: 14px;
+}
+
+.filaments-toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  z-index: 200;
+  max-width: calc(100vw - 24px);
+  padding: 12px 18px;
+  border-radius: 12px;
+  color: var(--color-canvas);
+  background: var(--color-text-primary);
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+/* Raspberry Pi touchscreen and phone */
+@media (max-width: 900px) {
+  .filaments-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .filaments-filters input {
+    grid-column: 1 / -1;
+  }
+
+  .filaments-filters select {
+    padding: 8px 6px;
+    font-size: 0.85rem;
+  }
+
+  .filaments-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
