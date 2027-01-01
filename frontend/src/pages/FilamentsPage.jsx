@@ -12,6 +12,7 @@ import {
   formatTotalPrice,
   getGramsLeft,
   getLowPrice,
+  needsHardenedNozzle,
   splitProjects,
 } from "../utils/filamentHelpers";
 import "./FilamentsPage.css";
@@ -193,16 +194,24 @@ function FilamentsPage() {
       tag_uid,
       status: "at_home",
       remaining_g: product.full_weight_g,
+      hardened_nozzle: needsHardenedNozzle(product.material, product.name),
     });
     closeScanner();
     setMessage(`${product.name} added`);
   }
 
-  async function handleScanArrived(spool, { barcode, tag }) {
+  async function handleScanArrived(spool, { barcode, tag, product }) {
     if (tag) {
       await linkTag(spool.id, tag);
     } else {
       await markAsArrived(spool.id, barcode);
+    }
+
+    if (
+      spool.status !== "at_home" &&
+      needsHardenedNozzle(product.material, product.name)
+    ) {
+      await updateFilament(spool.id, { hardened_nozzle: true });
     }
 
     closeScanner();

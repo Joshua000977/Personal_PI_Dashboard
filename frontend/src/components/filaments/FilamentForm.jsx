@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import {
   MATERIALS,
   STATUS_LABELS,
+  needsHardenedNozzle,
   splitProjects,
 } from "../../utils/filamentHelpers";
 import FilamentSticker from "./FilamentSticker";
@@ -52,7 +53,10 @@ function getInitialFields(filament) {
     location: filament?.location ?? "",
     projects: filament?.projects ?? "",
     feed_from: filament?.feed_from ?? "",
-    hardened_nozzle: Boolean(filament?.hardened_nozzle),
+    hardened_nozzle: Boolean(
+      filament?.hardened_nozzle ??
+        needsHardenedNozzle(filament?.material, filament?.name),
+    ),
     shop_url: filament?.shop_url ?? "",
     note: filament?.note ?? "",
   };
@@ -67,6 +71,13 @@ function parseNumber(text) {
 
 function isInvalidNumber(value) {
   return value !== null && (!Number.isFinite(value) || value < 0);
+}
+
+function isAbrasive(fields) {
+  const material =
+    fields.material === "Other" ? fields.custom_material : fields.material;
+
+  return needsHardenedNozzle(material, fields.name);
 }
 
 function FilamentForm({
@@ -104,7 +115,17 @@ function FilamentForm({
   }, []);
 
   function setField(name, value) {
-    setFields((current) => ({ ...current, [name]: value }));
+    setFields((current) => {
+      const next = { ...current, [name]: value };
+
+      // Only changes the checkbox when the filament itself changes, so you
+      // can still switch it on or off yourself.
+      if (isAbrasive(next) !== isAbrasive(current)) {
+        next.hardened_nozzle = isAbrasive(next);
+      }
+
+      return next;
+    });
   }
 
   function handleChange(event) {

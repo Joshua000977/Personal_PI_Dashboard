@@ -25,6 +25,21 @@ export const MATERIALS = [
   "Other",
 ];
 
+// Filaments with hard particles wear out a stainless steel nozzle.
+// https://wiki.bambulab.com/en/general/filament-guide-material-table
+const ABRASIVE_PATTERNS = [
+  /(^|[^a-z])(cf|gf)\d*([^a-z]|$)/i,
+  /carbon|glass.?fib|kevlar|aramid/i,
+  /glow|sparkle|marble/i,
+  /steel|metal.?(filled|composite)|(bronze|copper|brass|iron).?fil/i,
+];
+
+export function needsHardenedNozzle(material, name) {
+  const text = `${material ?? ""} ${name ?? ""}`;
+
+  return ABRASIVE_PATTERNS.some((pattern) => pattern.test(text));
+}
+
 // Projects are saved as one text: "RC car, Drone"
 export function splitProjects(projects) {
   return (projects ?? "")
