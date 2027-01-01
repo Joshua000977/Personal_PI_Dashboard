@@ -13,11 +13,16 @@ from routers.spotify import router as spotify_router
 from routers.system import router as system_router
 from routers.home_assistant import router as home_assistant_router
 from routers.bambu import router as bambu_router
+from routers.filaments import router as filaments_router
+
+from config import FRONTEND_URL
+from database import create_tables
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR /".env")
 
 app = FastAPI(title="Personal Pi Dashboard API")
+create_tables()
 
 
 # Allow the React development server to access the backend.
@@ -46,3 +51,4 @@ app.include_router(weather_router)
 app.include_router(system_router)
 app.include_router(home_assistant_router)
 app.include_router(bambu_router)
+app.include_router(filaments_router)
