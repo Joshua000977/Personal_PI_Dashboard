@@ -17,7 +17,11 @@ function FilamentStack({ filaments, isOpen, onToggle, onEdit, onUpdate }) {
 
   if (isOpen) {
     return (
-      <section className="filament-stack--open" aria-label={title}>
+      <section
+        className="filament-stack--open"
+        style={{ "--spool-count": filaments.length }}
+        aria-label={title}
+      >
         <header>
           <h2>{title}</h2>
           <button type="button" onClick={onToggle}>
@@ -40,7 +44,10 @@ function FilamentStack({ filaments, isOpen, onToggle, onEdit, onUpdate }) {
   }
 
   const isAtHome = filament.status === "at_home";
-  const gramsLeft = filaments.reduce((sum, item) => sum + getGramsLeft(item), 0);
+  const gramsLeft = filaments.reduce(
+    (sum, item) => sum + getGramsLeft(item),
+    0
+  );
 
   // The spool with the least filament is in front.
   const spools = [...filaments]
