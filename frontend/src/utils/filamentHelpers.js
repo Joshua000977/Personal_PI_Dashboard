@@ -1,8 +1,8 @@
 export const STATUS_LABELS = {
+  at_home: "At home",
   maybe: "Maybe",
   wanted: "Wanted",
   ordered: "Ordered",
-  at_home: "At home",
   empty: "Empty",
 };
 
