@@ -11,6 +11,10 @@ async function sendRequest(url, method, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
 
+  if (response.status === 422) {
+    throw new Error("Please check the values, one of them is not valid.");
+  }
+
   if (!response.ok) {
     throw new Error(`Backend returned status ${response.status}`);
   }
@@ -46,6 +50,15 @@ function useFilaments() {
     await loadFilaments();
   }
 
+  async function scanBarcode(barcode) {
+    return sendRequest(`${API_URL}/scan`, "POST", { barcode });
+  }
+
+  async function markAsArrived(id, barcode) {
+    await sendRequest(`${API_URL}/${id}/arrived`, "POST", { barcode });
+    await loadFilaments();
+  }
+
   async function updateFilament(id, changes) {
     await sendRequest(`${API_URL}/${id}`, "PATCH", changes);
     await loadFilaments();
@@ -61,6 +74,8 @@ function useFilaments() {
     loading,
     error,
     addFilament,
+    scanBarcode,
+    markAsArrived,
     updateFilament,
     deleteFilament,
   };

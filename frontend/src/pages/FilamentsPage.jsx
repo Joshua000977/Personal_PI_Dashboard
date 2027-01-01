@@ -35,6 +35,8 @@ function FilamentsPage() {
     loading,
     error,
     addFilament,
+    scanBarcode,
+    markAsArrived,
     updateFilament,
     deleteFilament,
   } = useFilaments();
@@ -122,6 +124,29 @@ function FilamentsPage() {
     setMessage("Deleted");
   }
 
+  async function handleScanConfirm(product, barcode) {
+    await addFilament({
+      ...product,
+      barcode,
+      status: "at_home",
+      remaining_g: product.full_weight_g,
+    });
+    setScannerOpen(false);
+    setMessage(`${product.name} added`);
+  }
+
+  async function handleScanArrived(id, barcode) {
+    await markAsArrived(id, barcode);
+    setScannerOpen(false);
+    setMessage("Moved to at home");
+  }
+
+  // Opens the form, empty for an unknown barcode or filled with the product.
+  function handleScanEdit(product, barcode) {
+    setScannerOpen(false);
+    setFormFilament({ ...product, barcode, status: "at_home" });
+  }
+
   async function copyShoppingList() {
     const lines = wanted.map((item) => {
       const name = [item.brand, item.name].filter(Boolean).join(" ");
@@ -159,7 +184,7 @@ function FilamentsPage() {
           <div className="filaments-page__buttons">
             {cameraAvailable && (
               <button type="button" onClick={() => setScannerOpen(true)}>
-                Open camera
+                Scan barcode
               </button>
             )}
             <button type="button" onClick={() => setFormFilament({})}>
@@ -297,9 +322,21 @@ function FilamentsPage() {
         </>
       )}
 
+      <footer className="filaments-credit">
+        Filament data from{" "}
+        <a
+          href="https://openfilamentdatabase.org"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open Filament Database
+        </a>{" "}
+        (MIT)
+      </footer>
+
       {formFilament && (
         <FilamentForm
-          key={formFilament.id ?? "new"}
+          key={formFilament.id ?? formFilament.barcode ?? "new"}
           filament={formFilament}
           knownMaterials={materials}
           knownProjects={projects}
@@ -311,7 +348,13 @@ function FilamentsPage() {
       )}
 
       {scannerOpen && (
-        <FilamentScanner onClose={() => setScannerOpen(false)} />
+        <FilamentScanner
+          onScan={scanBarcode}
+          onConfirm={handleScanConfirm}
+          onArrived={handleScanArrived}
+          onEdit={handleScanEdit}
+          onClose={() => setScannerOpen(false)}
+        />
       )}
 
       {message && (

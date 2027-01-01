@@ -34,9 +34,25 @@ class FilamentCreateRequest(BaseModel):
     shop_url: str | None = Field(None, regex=URL_PATTERN)
     note: str | None = None
     quantity: int = Field(1, ge=1, le=20)
+    barcode: str | None = None
 
     class Config:
         anystr_strip_whitespace = True
+
+    @validator("barcode")
+    def check_barcode(cls, value):
+        if value is None:
+            return None
+
+        return filament_service.normalize_barcode(value)
+
+
+class BarcodeRequest(BaseModel):
+    barcode: str
+
+    @validator("barcode")
+    def check_barcode(cls, value):
+        return filament_service.normalize_barcode(value)
 
 
 class FilamentUpdateRequest(BaseModel):
@@ -91,6 +107,18 @@ def add_filament(request_data: FilamentCreateRequest):
     return {
         "ids": filament_service.add_filament(request_data.dict()),
     }
+
+
+@router.post("/scan")
+def scan_barcode(request_data: BarcodeRequest):
+    return filament_service.scan_barcode(request_data.barcode)
+
+
+@router.post("/{filament_id}/arrived")
+def mark_as_arrived(filament_id: int, request_data: BarcodeRequest):
+    filament_service.mark_as_arrived(filament_id, request_data.barcode)
+
+    return {"id": filament_id}
 
 
 @router.patch("/{filament_id}")

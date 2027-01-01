@@ -3,10 +3,13 @@
   max-height: calc(100dvh - 20px);
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--color-border-strong);
   border-radius: 16px;
   color: var(--color-text-primary);
   background: var(--color-surface);
+  outline: none;
+  touch-action: pan-y;
 }
 
 .filament-scanner::backdrop {
@@ -18,28 +21,107 @@
   font-size: 1.4rem;
 }
 
+.filament-scanner h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.filament-scanner p {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.filament-scanner p[role="alert"] {
+  color: var(--color-danger-text);
+  font-weight: 600;
+}
+
 .filament-scanner video {
   display: block;
   width: 100%;
-  max-height: 60dvh;
+  max-height: 50dvh;
   border-radius: 12px;
   background: #000000;
   object-fit: cover;
 }
 
-.filament-scanner p {
-  margin: 0;
-  line-height: 1.5;
-}
-
-.filament-scanner button {
-  width: 100%;
+.filament-scanner button,
+.filament-scanner input {
   min-height: 44px;
-  margin-top: 14px;
+  padding: 8px 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: 10px;
   color: var(--color-text-primary);
   background: var(--color-input);
+}
+
+.filament-scanner button {
   cursor: pointer;
   font-weight: 600;
+}
+
+.filament-scanner button:disabled {
+  opacity: 0.5;
+}
+
+.filament-scanner form {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.filament-scanner input {
+  width: 100%;
+  min-width: 0;
+}
+
+.filament-scanner__product {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.filament-scanner__product .filament-spool {
+  width: 100%;
+}
+
+.filament-scanner__arrival {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 12px;
+  background: var(--color-accent-subtle);
+}
+
+.filament-scanner__arrival p {
+  margin: 0;
+}
+
+.filament-scanner__arrival button {
+  text-align: left;
+}
+
+.filament-scanner__arrival button span {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.filament-scanner__actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.filament-scanner .filament-scanner__confirm {
+  border-color: transparent;
+  color: var(--color-text-on-accent);
+  background: var(--color-accent-strong);
 }

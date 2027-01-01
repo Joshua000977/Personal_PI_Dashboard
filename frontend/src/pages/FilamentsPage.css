@@ -155,6 +155,12 @@
   margin-top: 14px;
 }
 
+.filaments-credit {
+  margin-top: 36px;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
 .filaments-toast {
   position: fixed;
   bottom: 18px;

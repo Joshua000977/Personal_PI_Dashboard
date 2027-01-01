@@ -201,7 +201,13 @@ function FilamentForm({
       note: fields.note.trim() || null,
     };
 
-    runAction(() => onSave(isEditing ? values : { ...values, quantity }));
+    runAction(() =>
+      onSave(
+        isEditing
+          ? values
+          : { ...values, quantity, barcode: filament?.barcode ?? null },
+      ),
+    );
   }
 
   function handleDelete() {
@@ -231,6 +237,12 @@ function FilamentForm({
         <h2 id="filament-form-title">
           {isEditing ? "Edit filament" : "Add filament"}
         </h2>
+
+        {filament?.barcode && (
+          <p className="filament-form__tip">
+            Barcode {filament.barcode} is remembered for next time.
+          </p>
+        )}
 
         <label>
           Name

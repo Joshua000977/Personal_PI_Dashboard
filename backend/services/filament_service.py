@@ -1,3 +1,5 @@
+import sqlite3
+
 from fastapi import HTTPException
 
 from database import get_connection
@@ -10,6 +12,83 @@ PRODUCT_FIELDS = (
     "color_hex",
     "full_weight_g",
 )
+
+
+def normalize_barcode(text: str) -> str:
+    """Return a barcode as 13 digits, or raise ValueError if it is wrong."""
+
+    code = text.strip()
+
+    if not (code.isascii() and code.isdigit() and 8 <= len(code) <= 14):
+        raise ValueError("A barcode has 8 to 14 digits")
+
+    # Some databases add a leading zero to reach 14 digits.
+    if len(code) == 14 and code.startswith("0"):
+        code = code[1:]
+
+    code = code.zfill(13)
+
+    if len(code) != 13:
+        raise ValueError("This barcode is for a carton, not for one spool")
+
+    # The last digit is calculated from the others and catches mistakes.
+    total = sum(
+        int(digit) * (3 if position % 2 else 1)
+        for position, digit in enumerate(code[:12])
+    )
+
+    if (10 - total % 10) % 10 != int(code[12]):
+        raise ValueError("The barcode has a wrong digit")
+
+    return code
+
+
+def get_or_create_product(
+    connection: sqlite3.Connection,
+    product: dict,
+) -> int:
+    """Return the id of a matching product, or save a new one."""
+
+    existing_product = connection.execute(
+        """
+        SELECT id FROM products
+        WHERE brand = :brand COLLATE NOCASE
+          AND material = :material COLLATE NOCASE
+          AND name = :name COLLATE NOCASE
+          AND color_name IS :color_name COLLATE NOCASE
+          AND color_hex IS :color_hex COLLATE NOCASE
+          AND full_weight_g = :full_weight_g
+        """,
+        product,
+    ).fetchone()
+
+    if existing_product:
+        return existing_product["id"]
+
+    return connection.execute(
+        """
+        INSERT INTO products (
+            brand, material, name, color_name, color_hex, full_weight_g
+        )
+        VALUES (
+            :brand, :material, :name, :color_name, :color_hex, :full_weight_g
+        )
+        """,
+        product,
+    ).lastrowid
+
+
+def save_barcode(
+    connection: sqlite3.Connection,
+    barcode: str,
+    product_id: int,
+) -> None:
+    """Remember which product a barcode belongs to."""
+
+    connection.execute(
+        "INSERT OR REPLACE INTO barcodes (code, product_id) VALUES (?, ?)",
+        (barcode, product_id),
+    )
 
 
 def get_filaments(
@@ -66,35 +145,10 @@ def add_filament(filament: dict) -> list[int]:
 
     try:
         with connection:
-            product = connection.execute(
-                """
-                SELECT id FROM products
-                WHERE brand = :brand COLLATE NOCASE
-                  AND material = :material COLLATE NOCASE
-                  AND name = :name COLLATE NOCASE
-                  AND color_name IS :color_name COLLATE NOCASE
-                  AND color_hex IS :color_hex COLLATE NOCASE
-                  AND full_weight_g = :full_weight_g
-                """,
-                filament,
-            ).fetchone()
+            product_id = get_or_create_product(connection, filament)
 
-            if product:
-                product_id = product["id"]
-            else:
-                product_id = connection.execute(
-                    """
-                    INSERT INTO products (
-                        brand, material, name,
-                        color_name, color_hex, full_weight_g
-                    )
-                    VALUES (
-                        :brand, :material, :name,
-                        :color_name, :color_hex, :full_weight_g
-                    )
-                    """,
-                    filament,
-                ).lastrowid
+            if filament["barcode"]:
+                save_barcode(connection, filament["barcode"], product_id)
 
             spool_ids = []
 
@@ -203,6 +257,136 @@ def delete_filament(spool_id: int) -> None:
                 raise HTTPException(
                     status_code=404,
                     detail="Filament not found",
+                )
+    finally:
+        connection.close()
+
+
+def get_product_by_barcode(
+    connection: sqlite3.Connection,
+    barcode: str,
+) -> sqlite3.Row | None:
+    """Return the product of a barcode, or None if it is unknown."""
+
+    return connection.execute(
+        """
+        SELECT products.*
+        FROM barcodes
+        JOIN products ON products.id = barcodes.product_id
+        WHERE barcodes.code = ?
+        """,
+        (barcode,),
+    ).fetchone()
+
+
+def scan_barcode(barcode: str) -> dict:
+    """Look up a barcode and the spools that may have arrived with it."""
+
+    connection = get_connection()
+
+    try:
+        product = get_product_by_barcode(connection, barcode)
+
+        if product is None:
+            return {"status": "unknown", "barcode": barcode}
+
+        # A wanted spool often has no brand or colour yet, so those
+        # also count as a possible match.
+        waiting_spools = connection.execute(
+            """
+            SELECT
+                spools.id,
+                spools.status,
+                products.brand,
+                products.material,
+                products.name,
+                products.color_name,
+                products.color_hex
+            FROM spools
+            JOIN products ON products.id = spools.product_id
+            WHERE spools.status IN ('wanted', 'ordered')
+              AND (
+                products.id = :id
+                OR (
+                    products.material = :material COLLATE NOCASE
+                    AND (
+                        products.brand = ''
+                        OR products.brand = :brand COLLATE NOCASE
+                    )
+                    AND (
+                        products.color_name IS NULL
+                        OR products.color_name = :color_name COLLATE NOCASE
+                    )
+                )
+              )
+            ORDER BY
+                products.id = :id DESC,
+                spools.status = 'ordered' DESC,
+                spools.id
+            LIMIT 5
+            """,
+            dict(product),
+        ).fetchall()
+    finally:
+        connection.close()
+
+    return {
+        "status": "known",
+        "barcode": barcode,
+        "product": {field: product[field] for field in PRODUCT_FIELDS},
+        "waiting": [dict(spool) for spool in waiting_spools],
+    }
+
+
+def mark_as_arrived(spool_id: int, barcode: str) -> None:
+    """Move a wanted or ordered spool to at home after a scan."""
+
+    connection = get_connection()
+
+    try:
+        with connection:
+            spool = connection.execute(
+                "SELECT status, product_id FROM spools WHERE id = ?",
+                (spool_id,),
+            ).fetchone()
+            product = get_product_by_barcode(connection, barcode)
+
+            if spool is None or product is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Filament or barcode not found",
+                )
+
+            if spool["status"] not in ("wanted", "ordered"):
+                raise HTTPException(
+                    status_code=409,
+                    detail="This filament has already arrived",
+                )
+
+            # The box shows the real product, so the spool now uses it.
+            connection.execute(
+                """
+                UPDATE spools
+                SET status = 'at_home', product_id = ?, remaining_g = ?
+                WHERE id = ?
+                """,
+                (product["id"], product["full_weight_g"], spool_id),
+            )
+
+            changes = [("status", spool["status"], "at_home")]
+
+            if spool["product_id"] != product["id"]:
+                changes.append(
+                    ("product_id", spool["product_id"], product["id"])
+                )
+
+            for event_type, old_value, new_value in changes:
+                connection.execute(
+                    """
+                    INSERT INTO events (spool_id, type, old_value, new_value)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (spool_id, event_type, old_value, new_value),
                 )
     finally:
         connection.close()
