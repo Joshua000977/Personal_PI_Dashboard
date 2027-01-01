@@ -11,6 +11,7 @@ NEW_SPOOL_COLUMNS = {
     "feed_from": "TEXT",
     "hardened_nozzle": "INTEGER NOT NULL DEFAULT 0",
     "shop_url": "TEXT",
+    "tag_uid": "TEXT",
 }
 
 

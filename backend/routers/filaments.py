@@ -9,6 +9,7 @@ FilamentStatus = Literal["maybe", "wanted", "ordered", "at_home", "empty"]
 
 COLOR_PATTERN = "^#[0-9a-fA-F]{6}$"
 URL_PATTERN = "^https?://"
+TAG_PATTERN = "^[0-9A-F]{32}$"
 
 router = APIRouter(
     prefix="/api/filaments",
@@ -35,6 +36,7 @@ class FilamentCreateRequest(BaseModel):
     note: str | None = None
     quantity: int = Field(1, ge=1, le=20)
     barcode: str | None = None
+    tag_uid: str | None = Field(None, regex=TAG_PATTERN)
 
     class Config:
         anystr_strip_whitespace = True
@@ -53,6 +55,15 @@ class BarcodeRequest(BaseModel):
     @validator("barcode")
     def check_barcode(cls, value):
         return filament_service.normalize_barcode(value)
+
+
+class TagRequest(BaseModel):
+    tag_uid: str = Field(regex=TAG_PATTERN)
+    brand: str = "Bambu Lab"
+    material: str = Field(min_length=1, max_length=16)
+    name: str = Field(min_length=1, max_length=16)
+    color_hex: str | None = Field(None, regex=COLOR_PATTERN)
+    full_weight_g: int = Field(1000, gt=0)
 
 
 class FilamentUpdateRequest(BaseModel):
@@ -117,6 +128,18 @@ def scan_barcode(request_data: BarcodeRequest):
 @router.post("/{filament_id}/arrived")
 def mark_as_arrived(filament_id: int, request_data: BarcodeRequest):
     filament_service.mark_as_arrived(filament_id, request_data.barcode)
+
+    return {"id": filament_id}
+
+
+@router.post("/scan-tag")
+def scan_tag(request_data: TagRequest):
+    return filament_service.scan_tag(request_data.dict())
+
+
+@router.post("/{filament_id}/tag")
+def link_tag(filament_id: int, request_data: TagRequest):
+    filament_service.link_tag(filament_id, request_data.dict())
 
     return {"id": filament_id}
 

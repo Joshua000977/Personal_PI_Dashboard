@@ -164,21 +164,26 @@ def add_filament(filament: dict) -> list[int]:
 
             spool_ids = []
 
-            for _ in range(filament["quantity"]):
+            for index in range(filament["quantity"]):
                 spool_id = connection.execute(
                     """
                     INSERT INTO spools (
                         product_id, status, remaining_g, location,
                         price, price_max, projects, feed_from,
-                        hardened_nozzle, shop_url, note
+                        hardened_nozzle, shop_url, note, tag_uid
                     )
                     VALUES (
                         :product_id, :status, :remaining_g, :location,
                         :price, :price_max, :projects, :feed_from,
-                        :hardened_nozzle, :shop_url, :note
+                        :hardened_nozzle, :shop_url, :note, :tag_uid
                     )
                     """,
-                    {**filament, "product_id": product_id},
+                    {
+                        **filament,
+                        "product_id": product_id,
+                        # A tag belongs to one spool only.
+                        "tag_uid": filament["tag_uid"] if index == 0 else None,
+                    },
                 ).lastrowid
 
                 connection.execute(
@@ -291,6 +296,53 @@ def get_product_by_barcode(
     ).fetchone()
 
 
+def get_waiting_spools(
+    connection: sqlite3.Connection,
+    product: dict,
+) -> list[dict]:
+    """Return wanted and ordered spools that could be this product."""
+
+    # A wanted spool often has no brand or colour yet, so those
+    # also count as a possible match.
+    rows = connection.execute(
+        """
+        SELECT
+            spools.id,
+            spools.status,
+            products.brand,
+            products.material,
+            products.name,
+            products.color_name,
+            products.color_hex
+        FROM spools
+        JOIN products ON products.id = spools.product_id
+        WHERE spools.status IN ('wanted', 'ordered')
+          AND (
+            products.id = :id
+            OR (
+                products.material = :material COLLATE NOCASE
+                AND (
+                    products.brand = ''
+                    OR products.brand = :brand COLLATE NOCASE
+                )
+                AND (
+                    products.color_name IS NULL
+                    OR products.color_name = :color_name COLLATE NOCASE
+                )
+            )
+          )
+        ORDER BY
+            products.id = :id DESC,
+            spools.status = 'ordered' DESC,
+            spools.id
+        LIMIT 5
+        """,
+        product,
+    ).fetchall()
+
+    return [dict(row) for row in rows]
+
+
 def scan_barcode(barcode: str) -> dict:
     """Look up a barcode and the spools that may have arrived with it."""
 
@@ -302,9 +354,78 @@ def scan_barcode(barcode: str) -> dict:
         if product is None:
             return {"status": "unknown", "barcode": barcode}
 
-        # A wanted spool often has no brand or colour yet, so those
-        # also count as a possible match.
-        waiting_spools = connection.execute(
+        waiting_spools = get_waiting_spools(connection, dict(product))
+    finally:
+        connection.close()
+
+    return {
+        "status": "known",
+        "barcode": barcode,
+        "product": {field: product[field] for field in PRODUCT_FIELDS},
+        "waiting": waiting_spools,
+    }
+
+
+def get_tag_product(connection: sqlite3.Connection, tag: dict) -> dict:
+    """Return the product of a Bambu tag, with known details filled in."""
+
+    # The tag has no colour name, so it comes from a known product with the
+    # same name. The same colour is preferred.
+    known_product = connection.execute(
+        """
+        SELECT * FROM products
+        WHERE brand = :brand COLLATE NOCASE
+          AND name = :name COLLATE NOCASE
+        ORDER BY
+            color_hex IS :color_hex COLLATE NOCASE DESC,
+            full_weight_g = :full_weight_g DESC,
+            id
+        LIMIT 1
+        """,
+        tag,
+    ).fetchone()
+
+    product = {
+        "id": None,
+        "color_name": None,
+        **{field: tag[field] for field in PRODUCT_FIELDS if field in tag},
+    }
+
+    if known_product is None:
+        return product
+
+    product["material"] = known_product["material"]
+
+    if (known_product["color_hex"] or "").lower() == (
+        tag["color_hex"] or ""
+    ).lower():
+        product["color_name"] = known_product["color_name"]
+        product["color_hex"] = known_product["color_hex"]
+
+        if known_product["full_weight_g"] == tag["full_weight_g"]:
+            product["id"] = known_product["id"]
+
+    return product
+
+
+def scan_tag(tag: dict) -> dict:
+    """Find the spool of a Bambu tag, or what it could be added as."""
+
+    connection = get_connection()
+
+    try:
+        spool = connection.execute(
+            "SELECT id FROM spools WHERE tag_uid = ?",
+            (tag["tag_uid"],),
+        ).fetchone()
+
+        if spool is not None:
+            return {"status": "linked", "spool_id": spool["id"]}
+
+        product = get_tag_product(connection, tag)
+
+        # Spools that were added by hand or barcode have no tag yet.
+        spools_at_home = connection.execute(
             """
             SELECT
                 spools.id,
@@ -316,38 +437,76 @@ def scan_barcode(barcode: str) -> dict:
                 products.color_hex
             FROM spools
             JOIN products ON products.id = spools.product_id
-            WHERE spools.status IN ('wanted', 'ordered')
+            WHERE spools.status = 'at_home'
+              AND spools.tag_uid IS NULL
+              AND products.brand = :brand COLLATE NOCASE
+              AND products.name = :name COLLATE NOCASE
               AND (
-                products.id = :id
-                OR (
-                    products.material = :material COLLATE NOCASE
-                    AND (
-                        products.brand = ''
-                        OR products.brand = :brand COLLATE NOCASE
-                    )
-                    AND (
-                        products.color_name IS NULL
-                        OR products.color_name = :color_name COLLATE NOCASE
-                    )
-                )
+                products.color_name IS :color_name COLLATE NOCASE
+                OR products.color_hex IS :color_hex COLLATE NOCASE
               )
-            ORDER BY
-                products.id = :id DESC,
-                spools.status = 'ordered' DESC,
-                spools.id
+            ORDER BY spools.id
             LIMIT 5
             """,
-            dict(product),
+            product,
         ).fetchall()
+        waiting_spools = get_waiting_spools(connection, product)
     finally:
         connection.close()
 
     return {
         "status": "known",
-        "barcode": barcode,
+        "tag_uid": tag["tag_uid"],
         "product": {field: product[field] for field in PRODUCT_FIELDS},
-        "waiting": [dict(spool) for spool in waiting_spools],
+        "waiting": [dict(spool) for spool in spools_at_home]
+        + waiting_spools,
     }
+
+
+def move_to_home(
+    connection: sqlite3.Connection,
+    spool_id: int,
+    product_id: int,
+    full_weight_g: int,
+) -> None:
+    """Move a wanted or ordered spool to at home with its real product."""
+
+    spool = connection.execute(
+        "SELECT status, product_id FROM spools WHERE id = ?",
+        (spool_id,),
+    ).fetchone()
+
+    if spool is None:
+        raise HTTPException(status_code=404, detail="Filament not found")
+
+    if spool["status"] not in ("wanted", "ordered"):
+        raise HTTPException(
+            status_code=409,
+            detail="This filament has already arrived",
+        )
+
+    connection.execute(
+        """
+        UPDATE spools
+        SET status = 'at_home', product_id = ?, remaining_g = ?
+        WHERE id = ?
+        """,
+        (product_id, full_weight_g, spool_id),
+    )
+
+    changes = [("status", spool["status"], "at_home")]
+
+    if spool["product_id"] != product_id:
+        changes.append(("product_id", spool["product_id"], product_id))
+
+    for event_type, old_value, new_value in changes:
+        connection.execute(
+            """
+            INSERT INTO events (spool_id, type, old_value, new_value)
+            VALUES (?, ?, ?, ?)
+            """,
+            (spool_id, event_type, old_value, new_value),
+        )
 
 
 def mark_as_arrived(spool_id: int, barcode: str) -> None:
@@ -357,48 +516,62 @@ def mark_as_arrived(spool_id: int, barcode: str) -> None:
 
     try:
         with connection:
-            spool = connection.execute(
-                "SELECT status, product_id FROM spools WHERE id = ?",
-                (spool_id,),
-            ).fetchone()
             product = get_product_by_barcode(connection, barcode)
 
-            if spool is None or product is None:
+            if product is None:
                 raise HTTPException(
                     status_code=404,
-                    detail="Filament or barcode not found",
+                    detail="Barcode not found",
                 )
 
-            if spool["status"] not in ("wanted", "ordered"):
+            move_to_home(
+                connection,
+                spool_id,
+                product["id"],
+                product["full_weight_g"],
+            )
+    finally:
+        connection.close()
+
+
+def link_tag(spool_id: int, tag: dict) -> None:
+    """Connect a Bambu tag to a spool that is already in the list."""
+
+    connection = get_connection()
+
+    try:
+        with connection:
+            spool = connection.execute(
+                "SELECT status, tag_uid FROM spools WHERE id = ?",
+                (spool_id,),
+            ).fetchone()
+
+            if spool is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Filament not found",
+                )
+
+            if spool["tag_uid"] is not None:
                 raise HTTPException(
                     status_code=409,
-                    detail="This filament has already arrived",
+                    detail="This filament already has a tag",
                 )
 
-            # The box shows the real product, so the spool now uses it.
+            # A spool at home keeps its product and its grams left.
+            if spool["status"] != "at_home":
+                product = get_tag_product(connection, tag)
+
+                move_to_home(
+                    connection,
+                    spool_id,
+                    get_or_create_product(connection, product),
+                    product["full_weight_g"],
+                )
+
             connection.execute(
-                """
-                UPDATE spools
-                SET status = 'at_home', product_id = ?, remaining_g = ?
-                WHERE id = ?
-                """,
-                (product["id"], product["full_weight_g"], spool_id),
+                "UPDATE spools SET tag_uid = ? WHERE id = ?",
+                (tag["tag_uid"], spool_id),
             )
-
-            changes = [("status", spool["status"], "at_home")]
-
-            if spool["product_id"] != product["id"]:
-                changes.append(
-                    ("product_id", spool["product_id"], product["id"])
-                )
-
-            for event_type, old_value, new_value in changes:
-                connection.execute(
-                    """
-                    INSERT INTO events (spool_id, type, old_value, new_value)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (spool_id, event_type, old_value, new_value),
-                )
     finally:
         connection.close()

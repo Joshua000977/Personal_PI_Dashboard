@@ -149,10 +149,18 @@ function CameraView({ onBarcode }) {
   );
 }
 
-function FilamentScanner({ onScan, onConfirm, onArrived, onEdit, onClose }) {
+// With a tagResult it shows that result right away, without the camera.
+function FilamentScanner({
+  tagResult,
+  onScan,
+  onConfirm,
+  onArrived,
+  onEdit,
+  onClose,
+}) {
   const dialogRef = useRef(null);
   const [typedCode, setTypedCode] = useState("");
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(tagResult);
   const [arrivalDeclined, setArrivalDeclined] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -185,7 +193,7 @@ function FilamentScanner({ onScan, onConfirm, onArrived, onEdit, onClose }) {
       const scanResult = await onScan(barcode);
 
       if (scanResult.status === "unknown") {
-        onEdit({}, scanResult.barcode);
+        onEdit({}, scanResult);
         return;
       }
 
@@ -255,15 +263,19 @@ function FilamentScanner({ onScan, onConfirm, onArrived, onEdit, onClose }) {
             <h3>{product.name}</h3>
             <p>{getProductDetails(product)}</p>
             <p>{formatKilograms(product.full_weight_g)}</p>
-            <p>Barcode {result.barcode}</p>
+            {result.barcode && <p>Barcode {result.barcode}</p>}
           </div>
         </section>
       )}
 
       {askArrival && (
         <section className="filament-scanner__arrival">
-          <h3>Did this arrive?</h3>
-          <p>Tap the filament you were waiting for.</p>
+          <h3>{tagResult ? "Is it one of these?" : "Did this arrive?"}</h3>
+          <p>
+            {tagResult
+              ? "Tap the filament that belongs to this tag."
+              : "Tap the filament you were waiting for."}
+          </p>
 
           {result.waiting.map((spool) => (
             <button
@@ -271,7 +283,7 @@ function FilamentScanner({ onScan, onConfirm, onArrived, onEdit, onClose }) {
               type="button"
               disabled={busy}
               onClick={() =>
-                runAction(() => onArrived(spool.id, result.barcode))
+                runAction(() => onArrived(spool, result))
               }
             >
               <strong>Yes, {spool.name}</strong>
@@ -301,7 +313,7 @@ function FilamentScanner({ onScan, onConfirm, onArrived, onEdit, onClose }) {
               className="filament-scanner__confirm"
               disabled={busy}
               onClick={() =>
-                runAction(() => onConfirm(product, result.barcode))
+                runAction(() => onConfirm(product, result))
               }
             >
               Confirm, add to at home
@@ -309,14 +321,14 @@ function FilamentScanner({ onScan, onConfirm, onArrived, onEdit, onClose }) {
             <button
               type="button"
               disabled={busy}
-              onClick={() => onEdit(product, result.barcode)}
+              onClick={() => onEdit(product, result)}
             >
               Change details
             </button>
           </>
         )}
 
-        {(product || error) && (
+        {(product || error) && !tagResult && (
           <button type="button" disabled={busy} onClick={scanAgain}>
             Scan again
           </button>

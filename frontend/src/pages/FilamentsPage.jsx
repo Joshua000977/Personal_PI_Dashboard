@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import FilamentCard from "../components/filaments/FilamentCard";
 import FilamentForm from "../components/filaments/FilamentForm";
@@ -37,6 +37,8 @@ function FilamentsPage() {
     addFilament,
     scanBarcode,
     markAsArrived,
+    scanTag,
+    linkTag,
     updateFilament,
     deleteFilament,
   } = useFilaments();
@@ -48,7 +50,11 @@ function FilamentsPage() {
   const [sorting, setSorting] = useState("newest");
   const [message, setMessage] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [tagResult, setTagResult] = useState(null);
   const cameraAvailable = useCameraAvailable();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const stickerId = Number(searchParams.get("spool"));
+  const tagUid = searchParams.get("tag");
 
   // null = closed, {} = new filament, { id, ... } = edit this filament
   const [formFilament, setFormFilament] = useState(null);
@@ -98,6 +104,57 @@ function FilamentsPage() {
     return () => window.clearTimeout(messageTimer);
   }, [message]);
 
+  function openSpool(id) {
+    const spool = filaments.find((item) => item.id === id);
+
+    if (spool) {
+      setFormFilament(spool);
+    } else {
+      setMessage("This spool is not in the list anymore");
+    }
+  }
+
+  // A known Bambu tag opens its spool, a new one can be added.
+  async function openTag(tag) {
+    try {
+      const result = await scanTag(tag);
+
+      if (result.status === "linked") {
+        openSpool(result.spool_id);
+      } else {
+        setTagResult({ ...result, tag });
+      }
+    } catch (requestError) {
+      setMessage(`Tag not read: ${requestError.message}`);
+    }
+  }
+
+  // An NFC sticker opens this page with ?spool=12, which opens that spool.
+  // The Android app opens it with ?tag=... and the details of a Bambu tag.
+  useEffect(() => {
+    if ((!stickerId && !tagUid) || loading || error) {
+      return;
+    }
+
+    if (tagUid) {
+      openTag({
+        tag_uid: tagUid,
+        material: searchParams.get("material"),
+        name: searchParams.get("name"),
+        color_hex: searchParams.get("color")
+          ? `#${searchParams.get("color")}`
+          : null,
+        full_weight_g: Number(searchParams.get("weight")) || 1000,
+      });
+    } else {
+      openSpool(stickerId);
+    }
+
+    setSearchParams({}, { replace: true });
+    // Only a new link should open a window, not every change of the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stickerId, tagUid, loading, error]);
+
   async function handleCardUpdate(id, changes) {
     try {
       await updateFilament(id, changes);
@@ -124,27 +181,45 @@ function FilamentsPage() {
     setMessage("Deleted");
   }
 
-  async function handleScanConfirm(product, barcode) {
+  function closeScanner() {
+    setScannerOpen(false);
+    setTagResult(null);
+  }
+
+  async function handleScanConfirm(product, { barcode, tag_uid }) {
     await addFilament({
       ...product,
       barcode,
+      tag_uid,
       status: "at_home",
       remaining_g: product.full_weight_g,
     });
-    setScannerOpen(false);
+    closeScanner();
     setMessage(`${product.name} added`);
   }
 
-  async function handleScanArrived(id, barcode) {
-    await markAsArrived(id, barcode);
-    setScannerOpen(false);
-    setMessage("Moved to at home");
+  async function handleScanArrived(spool, { barcode, tag }) {
+    if (tag) {
+      await linkTag(spool.id, tag);
+    } else {
+      await markAsArrived(spool.id, barcode);
+    }
+
+    closeScanner();
+
+    // The spool was at home already, so its grams left can be updated now.
+    if (spool.status === "at_home") {
+      openSpool(spool.id);
+      setMessage("Tag connected");
+    } else {
+      setMessage("Moved to at home");
+    }
   }
 
   // Opens the form, empty for an unknown barcode or filled with the product.
-  function handleScanEdit(product, barcode) {
-    setScannerOpen(false);
-    setFormFilament({ ...product, barcode, status: "at_home" });
+  function handleScanEdit(product, { barcode, tag_uid }) {
+    closeScanner();
+    setFormFilament({ ...product, barcode, tag_uid, status: "at_home" });
   }
 
   async function copyShoppingList() {
@@ -347,13 +422,14 @@ function FilamentsPage() {
         />
       )}
 
-      {scannerOpen && (
+      {(scannerOpen || tagResult) && (
         <FilamentScanner
+          tagResult={tagResult}
           onScan={scanBarcode}
           onConfirm={handleScanConfirm}
           onArrived={handleScanArrived}
           onEdit={handleScanEdit}
-          onClose={() => setScannerOpen(false)}
+          onClose={closeScanner}
         />
       )}
 

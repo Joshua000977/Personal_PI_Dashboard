@@ -59,6 +59,15 @@ function useFilaments() {
     await loadFilaments();
   }
 
+  async function scanTag(tag) {
+    return sendRequest(`${API_URL}/scan-tag`, "POST", tag);
+  }
+
+  async function linkTag(id, tag) {
+    await sendRequest(`${API_URL}/${id}/tag`, "POST", tag);
+    await loadFilaments();
+  }
+
   async function updateFilament(id, changes) {
     await sendRequest(`${API_URL}/${id}`, "PATCH", changes);
     await loadFilaments();
@@ -76,6 +85,8 @@ function useFilaments() {
     addFilament,
     scanBarcode,
     markAsArrived,
+    scanTag,
+    linkTag,
     updateFilament,
     deleteFilament,
   };

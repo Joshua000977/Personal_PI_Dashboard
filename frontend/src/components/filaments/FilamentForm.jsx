@@ -6,6 +6,7 @@ import {
   STATUS_LABELS,
   splitProjects,
 } from "../../utils/filamentHelpers";
+import FilamentSticker from "./FilamentSticker";
 import "./FilamentForm.css";
 
 const COLORS = [
@@ -205,7 +206,12 @@ function FilamentForm({
       onSave(
         isEditing
           ? values
-          : { ...values, quantity, barcode: filament?.barcode ?? null },
+          : {
+              ...values,
+              quantity,
+              barcode: filament?.barcode ?? null,
+              tag_uid: filament?.tag_uid ?? null,
+            },
       ),
     );
   }
@@ -243,6 +249,8 @@ function FilamentForm({
             Barcode {filament.barcode} is remembered for next time.
           </p>
         )}
+
+        {isEditing && <FilamentSticker filamentId={filament.id} />}
 
         <label>
           Name

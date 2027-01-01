@@ -135,6 +135,7 @@
 }
 
 .filament-form__projects button,
+.filament-form__sticker button,
 .filament-form__footer button {
   min-height: 44px;
   padding: 8px 14px;
@@ -164,6 +165,10 @@
   flex: none;
   margin: 0;
   accent-color: var(--color-accent);
+}
+
+.filament-form__sticker p {
+  margin: 8px 0 0;
 }
 
 .filament-form__footer {
