@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import {
   MATERIALS,
   STATUS_LABELS,
+  findKnownPrice,
+  getHighPrice,
   needsHardenedNozzle,
   splitProjects,
 } from "../../utils/filamentHelpers";
@@ -49,6 +51,7 @@ function getInitialFields(filament) {
     kilograms: String((filament?.full_weight_g ?? 1000) / 1000),
     price: String(filament?.price ?? ""),
     price_max: String(filament?.price_max ?? ""),
+    price_typed: getHighPrice(filament ?? {}) > 0,
     remaining_g: String(filament?.remaining_g ?? ""),
     location: filament?.location ?? "",
     projects: filament?.projects ?? "",
@@ -73,15 +76,38 @@ function isInvalidNumber(value) {
   return value !== null && (!Number.isFinite(value) || value < 0);
 }
 
-function isAbrasive(fields) {
-  const material =
-    fields.material === "Other" ? fields.custom_material : fields.material;
+function getMaterial(fields) {
+  return fields.material === "Other" && fields.custom_material.trim()
+    ? fields.custom_material
+    : fields.material;
+}
 
-  return needsHardenedNozzle(material, fields.name);
+function isAbrasive(fields) {
+  return needsHardenedNozzle(getMaterial(fields), fields.name);
+}
+
+// Takes over the price of the same filament, unless you typed one yourself.
+function fillKnownPrice(fields, knownFilaments) {
+  if (fields.price_typed) {
+    return fields;
+  }
+
+  const knownPrice = findKnownPrice(knownFilaments, {
+    ...fields,
+    material: getMaterial(fields),
+    full_weight_g: Math.round(parseNumber(fields.kilograms) * 1000),
+  });
+
+  return {
+    ...fields,
+    price: String(knownPrice?.price ?? ""),
+    price_max: String(knownPrice?.price_max ?? ""),
+  };
 }
 
 function FilamentForm({
   filament,
+  knownFilaments,
   knownMaterials,
   knownProjects,
   onSave,
@@ -90,13 +116,22 @@ function FilamentForm({
   onClose,
 }) {
   const dialogRef = useRef(null);
-  const [fields, setFields] = useState(() => getInitialFields(filament));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // A duplicate has values but no id, so it is saved as a new spool.
   const isEditing = Boolean(filament?.id);
+
+  const [fields, setFields] = useState(() => {
+    const initialFields = getInitialFields(filament);
+
+    return isEditing
+      ? initialFields
+      : fillKnownPrice(initialFields, knownFilaments);
+  });
+  const hasKnownPrice =
+    !isEditing && !fields.price_typed && Boolean(fields.price || fields.price_max);
 
   // Your own materials come right before "Other".
   const ownMaterials = knownMaterials.filter(
@@ -124,7 +159,17 @@ function FilamentForm({
         next.hardened_nozzle = isAbrasive(next);
       }
 
-      return next;
+      if (name === "price" || name === "price_max") {
+        // Your own price replaces both values that were filled in.
+        if (!current.price_typed) {
+          next.price = name === "price" ? value : "";
+          next.price_max = name === "price_max" ? value : "";
+        }
+
+        next.price_typed = true;
+      }
+
+      return isEditing ? next : fillKnownPrice(next, knownFilaments);
     });
   }
 
@@ -428,6 +473,12 @@ function FilamentForm({
             />
           </label>
         </div>
+
+        {hasKnownPrice && (
+          <p className="filament-form__tip">
+            Price taken from the {fields.name.trim()} you already have.
+          </p>
+        )}
 
         <div className="filament-form__row">
           <label>

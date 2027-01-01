@@ -60,6 +60,43 @@ export function getLowPrice(filament) {
   return filament.price ?? filament.price_max ?? 0;
 }
 
+function getKey(values) {
+  return values
+    .map((value) => String(value ?? "").trim().toLowerCase())
+    .join("|");
+}
+
+function getTypeKey({ brand, material, name, full_weight_g: weight }) {
+  return getKey([brand, material, name, weight]);
+}
+
+function getColorKey(filament) {
+  return getKey([filament.color_name || filament.color_hex]);
+}
+
+// Spools with the same key are shown as one stack.
+export function getStackKey(filament) {
+  return [
+    getTypeKey(filament),
+    getColorKey(filament),
+    filament.status,
+  ].join("|");
+}
+
+// Returns the price of the same filament on the shelf, or null. The same
+// colour is preferred, and the newest spool comes first in the list.
+export function findKnownPrice(filaments, filament) {
+  const sameType = filaments.filter(
+    (item) =>
+      getHighPrice(item) > 0 && getTypeKey(item) === getTypeKey(filament),
+  );
+  const match =
+    sameType.find((item) => getColorKey(item) === getColorKey(filament)) ??
+    sameType[0];
+
+  return match ? { price: match.price, price_max: match.price_max } : null;
+}
+
 export function getHighPrice(filament) {
   return filament.price_max ?? filament.price ?? 0;
 }

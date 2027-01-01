@@ -4,14 +4,18 @@ import { Link, useSearchParams } from "react-router-dom";
 import FilamentCard from "../components/filaments/FilamentCard";
 import FilamentForm from "../components/filaments/FilamentForm";
 import FilamentScanner from "../components/filaments/FilamentScanner";
+import FilamentStack from "../components/filaments/FilamentStack";
 import useCameraAvailable from "../hooks/useCameraAvailable";
 import useFilaments from "../hooks/useFilaments";
 import {
   STATUS_LABELS,
+  findKnownPrice,
   formatKilograms,
   formatTotalPrice,
   getGramsLeft,
+  getHighPrice,
   getLowPrice,
+  getStackKey,
   needsHardenedNozzle,
   splitProjects,
 } from "../utils/filamentHelpers";
@@ -28,6 +32,19 @@ const SORT_FUNCTIONS = {
 
 function getUniqueValues(values) {
   return [...new Set(values)].sort();
+}
+
+// Puts spools of the same filament and status together, in the same order.
+function getStacks(filaments) {
+  const stacks = new Map();
+
+  filaments.forEach((item) => {
+    const key = getStackKey(item);
+
+    stacks.set(key, [...(stacks.get(key) ?? []), item]);
+  });
+
+  return [...stacks];
 }
 
 function FilamentsPage() {
@@ -51,6 +68,7 @@ function FilamentsPage() {
   const [sorting, setSorting] = useState("newest");
   const [message, setMessage] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [openStack, setOpenStack] = useState(null);
   const [tagResult, setTagResult] = useState(null);
   const cameraAvailable = useCameraAvailable();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -188,8 +206,11 @@ function FilamentsPage() {
   }
 
   async function handleScanConfirm(product, { barcode, tag_uid }) {
+    const knownPrice = findKnownPrice(filaments, product);
+
     await addFilament({
       ...product,
+      ...knownPrice,
       barcode,
       tag_uid,
       status: "at_home",
@@ -197,7 +218,11 @@ function FilamentsPage() {
       hardened_nozzle: needsHardenedNozzle(product.material, product.name),
     });
     closeScanner();
-    setMessage(`${product.name} added`);
+    setMessage(
+      knownPrice
+        ? `${product.name} added with the price you already had`
+        : `${product.name} added`,
+    );
   }
 
   async function handleScanArrived(spool, { barcode, tag, product }) {
@@ -207,11 +232,21 @@ function FilamentsPage() {
       await markAsArrived(spool.id, barcode);
     }
 
-    if (
-      spool.status !== "at_home" &&
-      needsHardenedNozzle(product.material, product.name)
-    ) {
-      await updateFilament(spool.id, { hardened_nozzle: true });
+    if (spool.status !== "at_home") {
+      const changes = {};
+      const savedSpool = filaments.find((item) => item.id === spool.id);
+
+      if (needsHardenedNozzle(product.material, product.name)) {
+        changes.hardened_nozzle = true;
+      }
+
+      if (savedSpool && !getHighPrice(savedSpool)) {
+        Object.assign(changes, findKnownPrice(filaments, product));
+      }
+
+      if (Object.keys(changes).length > 0) {
+        await updateFilament(spool.id, changes);
+      }
     }
 
     closeScanner();
@@ -365,7 +400,7 @@ function FilamentsPage() {
           <div className="filaments-count">
             <span>
               {visibleFilaments.length}{" "}
-              {visibleFilaments.length === 1 ? "filament" : "filaments"},{" "}
+              {visibleFilaments.length === 1 ? "spool" : "spools"},{" "}
               {formatTotalPrice(visibleFilaments)} in total
             </span>
 
@@ -394,14 +429,25 @@ function FilamentsPage() {
           )}
 
           <section className="filaments-grid">
-            {visibleFilaments.map((item) => (
-              <FilamentCard
-                key={item.id}
-                filament={item}
-                onEdit={setFormFilament}
-                onUpdate={handleCardUpdate}
-              />
-            ))}
+            {getStacks(visibleFilaments).map(([key, items]) =>
+              items.length === 1 ? (
+                <FilamentCard
+                  key={items[0].id}
+                  filament={items[0]}
+                  onEdit={setFormFilament}
+                  onUpdate={handleCardUpdate}
+                />
+              ) : (
+                <FilamentStack
+                  key={key}
+                  filaments={items}
+                  isOpen={openStack === key}
+                  onToggle={() => setOpenStack(openStack === key ? null : key)}
+                  onEdit={setFormFilament}
+                  onUpdate={handleCardUpdate}
+                />
+              ),
+            )}
           </section>
         </>
       )}
@@ -422,6 +468,7 @@ function FilamentsPage() {
         <FilamentForm
           key={formFilament.id ?? formFilament.barcode ?? "new"}
           filament={formFilament}
+          knownFilaments={filaments}
           knownMaterials={materials}
           knownProjects={projects}
           onSave={handleFormSave}

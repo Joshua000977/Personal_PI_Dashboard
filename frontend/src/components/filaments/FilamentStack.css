@@ -1,0 +1,82 @@
+/* Closed: the other spools look out behind the first one. */
+.filament-stack__shelf {
+  position: relative;
+}
+
+.filament-stack__shelf .filament-spool {
+  position: relative;
+  z-index: 3;
+  transform: translateX(-12px);
+}
+
+.filament-stack__shelf .filament-spool + .filament-spool {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  filter: brightness(0.75);
+  transform: translateX(calc(-50% + 6px));
+}
+
+.filament-stack__shelf
+  .filament-spool
+  + .filament-spool
+  + .filament-spool {
+  z-index: 1;
+  filter: brightness(0.55);
+  transform: translateX(calc(-50% + 24px));
+}
+
+.filament-card__shelf.filament-stack__shelf:hover .filament-spool:first-child {
+  transform: translateX(-20px);
+}
+
+.filament-stack__count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  padding: 5px 10px;
+  border-radius: 10px;
+  color: var(--color-text-on-accent);
+  background: var(--color-accent-strong);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Open: all spools next to each other in one frame. */
+.filament-stack--open {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 16px 0 16px 16px;
+  border: 1px solid var(--color-accent-border-strong);
+  border-radius: 16px;
+  background: var(--color-surface-soft);
+}
+
+.filament-stack--open header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-right: 16px;
+}
+
+.filament-stack--open header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.filament-stack--open header button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text-primary);
+  background: var(--color-input);
+  cursor: pointer;
+  font-weight: 600;
+}
