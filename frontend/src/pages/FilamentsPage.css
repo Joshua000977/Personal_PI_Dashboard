@@ -30,6 +30,12 @@
   font-weight: 700;
 }
 
+.filaments-page__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .filaments-page__summary {
   display: flex;
   flex-wrap: wrap;

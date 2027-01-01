@@ -11,8 +11,7 @@ import BambuControls from "../components/bambu/BambuControls";
 import BambuFileDetails from "../components/bambu/BambuFileDetails";
 import BambuCamera from "../components/bambu/BambuCamera";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ?? `http://${window.location.hostname}:8000`;
+import { API_BASE_URL } from "../config";
 
 function P1SLightControl() {
   const url = `${API_BASE_URL}/api/home-assistant/p1s-light`;

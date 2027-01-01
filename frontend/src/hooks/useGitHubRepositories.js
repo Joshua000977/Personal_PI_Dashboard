@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { json } from "react-router-dom";
 
-const API_URL = `http://${window.location.hostname}:8000/api/github/repositories`;
+import { API_BASE_URL } from "../config";
+
+const API_URL = `${API_BASE_URL}/api/github/repositories`;
 
 export default function useGitHubRepositories() {
   const [data, setData] = useState(null);

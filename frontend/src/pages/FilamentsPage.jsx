@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 
 import FilamentCard from "../components/filaments/FilamentCard";
 import FilamentForm from "../components/filaments/FilamentForm";
+import FilamentScanner from "../components/filaments/FilamentScanner";
+import useCameraAvailable from "../hooks/useCameraAvailable";
 import useFilaments from "../hooks/useFilaments";
 import {
   STATUS_LABELS,
@@ -43,6 +45,8 @@ function FilamentsPage() {
   const [project, setProject] = useState("");
   const [sorting, setSorting] = useState("newest");
   const [message, setMessage] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const cameraAvailable = useCameraAvailable();
 
   // null = closed, {} = new filament, { id, ... } = edit this filament
   const [formFilament, setFormFilament] = useState(null);
@@ -151,9 +155,17 @@ function FilamentsPage() {
       <header className="filaments-page__header">
         <div className="filaments-page__title">
           <h1>Filament shelf</h1>
-          <button type="button" onClick={() => setFormFilament({})}>
-            Add filament
-          </button>
+
+          <div className="filaments-page__buttons">
+            {cameraAvailable && (
+              <button type="button" onClick={() => setScannerOpen(true)}>
+                Open camera
+              </button>
+            )}
+            <button type="button" onClick={() => setFormFilament({})}>
+              Add filament
+            </button>
+          </div>
         </div>
 
         <div className="filaments-page__summary">
@@ -289,12 +301,17 @@ function FilamentsPage() {
         <FilamentForm
           key={formFilament.id ?? "new"}
           filament={formFilament}
+          knownMaterials={materials}
           knownProjects={projects}
           onSave={handleFormSave}
           onDelete={handleFormDelete}
           onDuplicate={setFormFilament}
           onClose={() => setFormFilament(null)}
         />
+      )}
+
+      {scannerOpen && (
+        <FilamentScanner onClose={() => setScannerOpen(false)} />
       )}
 
       {message && (

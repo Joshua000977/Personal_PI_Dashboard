@@ -8,12 +8,19 @@ export const STATUS_LABELS = {
 
 export const MATERIALS = [
   "PLA",
+  "PLA-CF",
   "PETG",
+  "PETG-CF",
   "ASA",
+  "ASA-CF",
   "ABS",
   "TPU",
   "Nylon",
+  "PA-CF",
   "PC",
+  "PET-CF",
+  "PVA",
+  "HIPS",
   "Support",
   "Other",
 ];

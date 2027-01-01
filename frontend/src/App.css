@@ -46,5 +46,10 @@
     height: auto;
     min-height: calc(100dvh - 60px);
     margin-left: 0;
+
+    /* On phones the whole page scrolls, so let the browser do it. */
+    overflow: visible;
+    overscroll-behavior-y: auto;
+    touch-action: pan-y;
   }
 }

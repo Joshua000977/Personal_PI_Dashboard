@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ?? `http://${window.location.hostname}:8000`;
+import { API_BASE_URL } from "../../config";
+
 function BambuControls({ controlDetails = {}, chamberLightEnabled = false }) {
   const [activeControl, setActiveControl] = useState(null);
   const [controlError, setControlError] = useState("");

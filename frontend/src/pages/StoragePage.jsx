@@ -44,14 +44,14 @@ function StoragePage() {
 
     const storageInterval = window.setInterval(
       loadStorageData,
-      refreshInterval
+      settings.storageRefreshInterval
     );
 
     return () => {
       cancelled = true;
       window.clearInterval(storageInterval);
     };
-  }, []);
+  }, [settings.storageRefreshInterval]);
 
   const filesystem = storageData?.filesystem;
   const health = storageData?.health;

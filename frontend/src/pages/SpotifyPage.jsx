@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import "./SpotifyPage.css";
 
-const API_BASE_URL = `http://${window.location.hostname}:8000`;
+import { API_BASE_URL } from "../config";
 
 function formatTime(milliseconds) {
   if (!milliseconds) {

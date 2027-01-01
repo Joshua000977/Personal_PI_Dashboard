@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 
+import { API_BASE_URL } from "../config";
+
 const API_URL =
-  `http://${window.location.hostname}:8000/api/home-assistant/status`;
+  `${API_BASE_URL}/api/home-assistant/status`;
 
 export default function useHomeAssistantStatus() {
   const [status, setStatus] = useState(null);

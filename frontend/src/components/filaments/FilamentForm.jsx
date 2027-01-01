@@ -39,6 +39,7 @@ function getInitialFields(filament) {
     name: filament?.name ?? "",
     brand: filament?.brand ?? "",
     material: filament?.material ?? "PLA",
+    custom_material: "",
     color_hex: filament?.color_hex ?? "",
     color_name: filament?.color_name ?? "",
     status: filament?.status ?? "wanted",
@@ -69,6 +70,7 @@ function isInvalidNumber(value) {
 
 function FilamentForm({
   filament,
+  knownMaterials,
   knownProjects,
   onSave,
   onDelete,
@@ -84,9 +86,11 @@ function FilamentForm({
   // A duplicate has values but no id, so it is saved as a new spool.
   const isEditing = Boolean(filament?.id);
 
-  const materials = MATERIALS.includes(fields.material)
-    ? MATERIALS
-    : [fields.material, ...MATERIALS];
+  // Your own materials come right before "Other".
+  const ownMaterials = knownMaterials.filter(
+    (material) => !MATERIALS.includes(material),
+  );
+  const materials = [...MATERIALS.slice(0, -1), ...ownMaterials, "Other"];
 
   const selectedProjects = splitProjects(fields.projects);
 
@@ -162,6 +166,16 @@ function FilamentForm({
       return;
     }
 
+    // "Other" is replaced by the typed name. An existing name is reused,
+    // so "pla" does not become a second material next to "PLA".
+    const customMaterial = fields.custom_material.trim();
+    const material =
+      fields.material === "Other" && customMaterial
+        ? (materials.find(
+            (item) => item.toLowerCase() === customMaterial.toLowerCase(),
+          ) ?? customMaterial)
+        : fields.material;
+
     let shopUrl = fields.shop_url.trim();
 
     if (shopUrl && !/^https?:\/\//.test(shopUrl)) {
@@ -171,7 +185,7 @@ function FilamentForm({
     const values = {
       name: fields.name.trim(),
       brand: fields.brand.trim(),
-      material: fields.material,
+      material,
       color_hex: fields.color_hex || null,
       color_name: fields.color_name.trim() || null,
       status: fields.status,
@@ -254,6 +268,19 @@ function FilamentForm({
             </select>
           </label>
         </div>
+
+        {fields.material === "Other" && (
+          <label>
+            Own material
+            <input
+              name="custom_material"
+              value={fields.custom_material}
+              onChange={handleChange}
+              placeholder="Type a name, such as PCTG"
+              autoComplete="off"
+            />
+          </label>
+        )}
 
         {MATERIAL_TIPS[fields.material] && (
           <p className="filament-form__tip">{MATERIAL_TIPS[fields.material]}</p>

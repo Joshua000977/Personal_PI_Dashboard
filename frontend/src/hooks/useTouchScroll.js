@@ -34,8 +34,6 @@ function useTouchScroll(scrollContainerRef) {
       }
 
       activePointerId = event.pointerId;
-      
-      activePointerId = event.pointerId;
 
       startX = event.clientX;
       startY = event.clientY;

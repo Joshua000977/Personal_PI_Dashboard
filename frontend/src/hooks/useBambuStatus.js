@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-const API_URL = `http://${window.location.hostname}:8000/api/home-assistant/bambu-printer`;
+import { API_BASE_URL } from "../config";
+
+const API_URL = `${API_BASE_URL}/api/home-assistant/bambu-printer`;
 
 export default function useBambuStatus() {
   const [status, setStatus] = useState(null);
